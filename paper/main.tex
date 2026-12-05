@@ -115,7 +115,7 @@ To break this crutch while preserving genuine prior synergy, we introduce three 
 \end{enumerate}
 
 \section{Experimental Setup}
-\paragraph{Dataset \& Evaluation.} We evaluate on the standard \texttt{enwik8} benchmark (100\,MB raw Wikipedia XML bytes): 90\,M training bytes, 5\,M standard validation bytes ($90\text{M}\text{--}95\text{M}$), and 5\,M standard test bytes ($95\text{M}\text{--}100\text{M}$), reporting exact full-split Bits Per Byte ($\text{BPB} = \text{NLL}/\ln 2$). Fine-grained component ablations (\texttt{A1--A4}) are additionally conducted on a 16\,M training subset.
+\paragraph{Dataset \& Evaluation.} We evaluate on the standard \texttt{enwik8} benchmark (100\,MB raw Wikipedia XML bytes): 90\,M training bytes, 5\,M standard validation bytes ($90\text{M}\text{--}95\text{M}$), and 5\,M standard test bytes ($95\text{M}\text{--}100\text{M}$), reporting exact full-split Bits Per Byte ($\text{BPB} = \text{NLL}/\ln 2$). Fine-grained component ablations (\texttt{A1}--\texttt{A4}) are additionally conducted on a 16\,M training subset.
 \paragraph{Parameter-Matched Baselines \& Scales.} All \texttt{base} models are tightly matched at $11.48\text{M}\text{--}11.95\text{M}$ parameters ($d_{\text{model}}=384$, $L=6$, $H=6$); \texttt{large} scaling runs match $26.75\text{M}\text{--}28.11\text{M}$ parameters ($d_{\text{model}}=512$, $L=8$, $H=8$). Our gold baseline \texttt{B0\_Transformer} uses modern Pre-RMSNorm, RoPE, SwiGLU, and FlashAttention SDPA on the identical 256-byte input stream. All 90\,MB main runs train for 3,000 steps (effective batch $64 \times 512 = 32{,}768$ bytes/step, $\approx 98.3$\,M bytes seen) using AdamW with cosine decay on an NVIDIA L4 24\,GB GPU in BF16.
 \paragraph{Automated Verification.} Every variant passes automated GPU unit tests confirming: (i) exact chunkwise-vs-recurrent equivalence (max error $1.91 \times 10^{-5}$), (ii) strict computational-graph causality ($\max |\partial \mathcal{L}_{\le t} / \partial \text{emb}_{>t}| \equiv 0.0$), and (iii) 100\% non-NaN gradient coverage across all trainable parameters.
 
@@ -128,7 +128,7 @@ Table~\ref{tab:main90m} reports full 5\,MB validation and 5\,MB test BPB across 
 \centering
 \caption{Main benchmark on full 90\,MB \texttt{enwik8} (\texttt{base} scale, 3,000 steps, evaluated on complete 5\,MB Val and 5\,MB Test splits, NVIDIA L4 GPU). Zero-param 0..4-gram statistical prior alone achieves 2.2089 Val / 2.2081 Test BPB. Packed size counts BitLinear weights at 1.585 bits/param and non-quantized params at 16 bits/param.}
 \label{tab:main90m}
-\small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrr}
 \toprule
 \textbf{Model Variant} & \textbf{Params} & \textbf{Size} & \textbf{Active} & \textbf{Val BPB} $\downarrow$ & \textbf{Test BPB} $\downarrow$ & \textbf{Eval kB/s} $\uparrow$ & \textbf{VRAM} \\
@@ -145,7 +145,8 @@ Table~\ref{tab:main90m} reports full 5\,MB validation and 5\,MB test BPB across 
 \texttt{V3D\_PriorDropAux\_BF16} (MoD) & 11.93 & 22.75 & \textbf{69.1\%} & 1.4790 & 1.4808 & \textbf{295.2} & 5608 \\
 \textbf{\texttt{V3E\_FlatPriorDropAux\_BF16}} & 11.91 & 22.73 & 100.0\% & \textbf{1.4358} & \textbf{1.4278} & 228.3 & 5756 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \begin{figure}[t]
@@ -171,26 +172,26 @@ Four decisive findings emerge from Table~\ref{tab:main90m}:
 \end{figure}
 
 \subsection{Statistical Significance (3 Seeds) and Scaling to 28\,M Parameters}
-Tables~\ref{tab:seeds} and~\ref{tab:large} verify robustness across random seeds and model scale.
+Table~\ref{tab:seeds} verifies robustness across independent random seeds (left) and model scale (right).
 
 \begin{table}[t]
 \centering
 \caption{\textbf{Left:} Multi-seed significance on 90\,MB \texttt{enwik8} (\texttt{base}, 2,000 steps, 3 seeds: 42, 137, 2026). \textbf{Right:} Large-scale scaling (\texttt{large} $\sim$28\,M params, 8 layers, $d=512$, 3,000 steps, 90\,MB \texttt{enwik8}).}
 \label{tab:seeds}
-\label{tab:large}
-\footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lccc|lcccc}
 \toprule
 \multicolumn{4}{c|}{\textbf{3-Seed Significance (\texttt{base}, 2,000 steps)}} & \multicolumn{5}{c}{\textbf{Large-Scale Scaling (\texttt{large} $\sim$28\,M, 3,000 steps)}} \\
 \cmidrule(lr){1-4}\cmidrule(lr){5-9}
 Model & Size & Val BPB & Test BPB & Model & Size & Act. & Val BPB & Test BPB \\
 \midrule
-\texttt{B0\_Trans.} & 21.9\,M & $1.5011{\pm}.0012$ & $1.4773{\pm}.0011$ & \texttt{B0\_Trans.} (26.8M) & 51.0\,M & 100\% & 1.3930 & 1.3725 \\
-\texttt{B1\_LinSSM} & 22.4\,M & $1.5184{\pm}.0040$ & $1.5192{\pm}.0038$ & \texttt{B1\_LinSSM} (27.8M) & 52.9\,M & 100\% & 1.4002 & 1.3949 \\
-\texttt{V3C} (1.58b) & \textbf{3.0\,M} & $1.5916{\pm}.0062$ & $1.5869{\pm}.0068$ & \textbf{\texttt{V3C}} (28.1M, 1.58b) & \textbf{6.53\,M} & \textbf{65.2\%} & \textbf{1.4547} & \textbf{1.4466} \\
-\texttt{V3D} (BF16) & 22.8\,M & $1.5391{\pm}.0037$ & $1.5402{\pm}.0050$ & \texttt{V3D} (28.1M, BF16) & 53.5\,M & \textbf{65.2\%} & \textbf{1.4137} & \textbf{1.4129} \\
+\texttt{B0\_Trans.} & 21.9\,MB & $1.5011{\pm}.0012$ & $1.4773{\pm}.0011$ & \texttt{B0\_Trans.} (26.8M) & 51.0\,MB & 100\% & 1.3930 & 1.3725 \\
+\texttt{B1\_LinSSM} & 22.4\,MB & $1.5184{\pm}.0040$ & $1.5192{\pm}.0038$ & \texttt{B1\_LinSSM} (27.8M) & 52.9\,MB & 100\% & 1.4002 & 1.3949 \\
+\texttt{V3C} (1.58b) & \textbf{3.0\,MB} & $1.5916{\pm}.0062$ & $1.5869{\pm}.0068$ & \textbf{\texttt{V3C}} (28.1M, 1.58b) & \textbf{6.53\,MB} & \textbf{65.2\%} & \textbf{1.4547} & \textbf{1.4466} \\
+\texttt{V3D} (BF16) & 22.8\,MB & $1.5391{\pm}.0037$ & $1.5402{\pm}.0050$ & \texttt{V3D} (28.1M, BF16) & 53.5\,MB & \textbf{65.2\%} & \textbf{1.4137} & \textbf{1.4129} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 Across 3 random seeds, standard deviations remain tightly bounded within $\pm 0.0011\text{--}0.0068$\,BPB—confirming that all architectural improvements are statistically decisive ($5\times\text{--}30\times$ above seed noise). Even more encouragingly, scaling from 12\,M to 28\,M reveals \textbf{positive scaling behavior} for both compression mechanisms:
