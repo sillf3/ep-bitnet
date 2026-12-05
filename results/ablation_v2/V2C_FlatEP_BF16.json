@@ -1,0 +1,113 @@
+{
+  "name": "V2C_FlatEP_BF16",
+  "model_cfg": {
+    "name": "V2C_FlatEP_BF16",
+    "backbone_type": "linear_ssm",
+    "use_bitlinear": false,
+    "chunk_mode": "none",
+    "fixed_stride": 4,
+    "max_chunk_len": 8,
+    "use_prior_residual": true,
+    "use_entropy_film": true,
+    "use_entropy_mod": false,
+    "mod_threshold": 0.0,
+    "vocab_size": 256,
+    "d_model": 384,
+    "d_local": 192,
+    "n_layers": 6,
+    "n_heads": 6,
+    "ffn_mult": 2.667,
+    "local_enc_layers": 2,
+    "local_dec_layers": 2,
+    "chunk_attn_size": 64,
+    "max_seq_len": 1024
+  },
+  "train_cfg": {
+    "steps": 800,
+    "batch_size": 24,
+    "grad_accum": 2,
+    "seq_len": 512,
+    "lr": 0.0015,
+    "min_lr_ratio": 0.1,
+    "warmup_steps": 80,
+    "weight_decay": 0.05,
+    "grad_clip": 1.0,
+    "eval_every": 200,
+    "eval_batches": 32,
+    "seed": 42,
+    "use_bf16": true
+  },
+  "size": {
+    "total_params": 11914505.0,
+    "total_params_m": 11.914505,
+    "bit_params_m": 0.0,
+    "fp16_params_m": 11.914505,
+    "quant_ratio": 0.0,
+    "bf16_size_mb": 22.725114822387695,
+    "packed_size_mb": 22.725114822387695
+  },
+  "best_val_bpb": 1.8071,
+  "best_step": 800,
+  "final_val_bpb": 1.8071,
+  "test_bpb": 1.7377,
+  "avg_patch_len": 1.0,
+  "active_compute_ratio": 1.0,
+  "prior_gate_mean": 0.751,
+  "train_bytes_per_sec": 59975.3,
+  "eval_bytes_per_sec": 197933.0,
+  "total_train_time_s": 327.81,
+  "peak_vram_mb": 4386.2,
+  "sample_text": "<title>Artificial intelligence</title>\n<text>In computer science, see [[Armenia]]\n\n[[da:Arthur Schwarenes]]\n[[de:Arizona States]]\n[[es:Artruck Clarke]]\n[[eo:Arches Hidden II]]\n[[fa:ابناري]]\n[[fy:Arrel Suggest]]\n[[fy:Arkt",
+  "history": [
+    {
+      "step": 1,
+      "elapsed_s": 0.42,
+      "train_bpb": 2.4535,
+      "val_bpb": 2.3543,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.75,
+      "eval_bytes_per_sec": 211149.4
+    },
+    {
+      "step": 200,
+      "elapsed_s": 81.32,
+      "train_bpb": 2.1916,
+      "val_bpb": 2.0298,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.891,
+      "eval_bytes_per_sec": 209248.6
+    },
+    {
+      "step": 400,
+      "elapsed_s": 163.04,
+      "train_bpb": 1.9708,
+      "val_bpb": 1.9204,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.829,
+      "eval_bytes_per_sec": 203973.6
+    },
+    {
+      "step": 600,
+      "elapsed_s": 244.48,
+      "train_bpb": 1.8301,
+      "val_bpb": 1.8427,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.782,
+      "eval_bytes_per_sec": 199494.0
+    },
+    {
+      "step": 800,
+      "elapsed_s": 325.89,
+      "train_bpb": 1.7324,
+      "val_bpb": 1.8071,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.746,
+      "eval_bytes_per_sec": 203999.2
+    }
+  ]
+}

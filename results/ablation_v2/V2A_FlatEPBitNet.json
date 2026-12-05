@@ -1,0 +1,113 @@
+{
+  "name": "V2A_FlatEPBitNet",
+  "model_cfg": {
+    "name": "V2A_FlatEPBitNet",
+    "backbone_type": "linear_ssm",
+    "use_bitlinear": true,
+    "chunk_mode": "none",
+    "fixed_stride": 4,
+    "max_chunk_len": 8,
+    "use_prior_residual": true,
+    "use_entropy_film": true,
+    "use_entropy_mod": false,
+    "mod_threshold": 0.0,
+    "vocab_size": 256,
+    "d_model": 384,
+    "d_local": 192,
+    "n_layers": 6,
+    "n_heads": 6,
+    "ffn_mult": 2.667,
+    "local_enc_layers": 2,
+    "local_dec_layers": 2,
+    "chunk_attn_size": 64,
+    "max_seq_len": 1024
+  },
+  "train_cfg": {
+    "steps": 800,
+    "batch_size": 24,
+    "grad_accum": 2,
+    "seq_len": 512,
+    "lr": 0.0015,
+    "min_lr_ratio": 0.1,
+    "warmup_steps": 80,
+    "weight_decay": 0.05,
+    "grad_clip": 1.0,
+    "eval_every": 200,
+    "eval_batches": 32,
+    "seed": 42,
+    "use_bf16": true
+  },
+  "size": {
+    "total_params": 11936777.0,
+    "total_params_m": 11.936777,
+    "bit_params_m": 11.501568,
+    "fp16_params_m": 0.435209,
+    "quant_ratio": 0.963540493384437,
+    "bf16_size_mb": 22.767595291137695,
+    "packed_size_mb": 3.0032274688720704
+  },
+  "best_val_bpb": 1.8502,
+  "best_step": 800,
+  "final_val_bpb": 1.8502,
+  "test_bpb": 1.7831,
+  "avg_patch_len": 1.0,
+  "active_compute_ratio": 1.0,
+  "prior_gate_mean": 0.781,
+  "train_bytes_per_sec": 35533.4,
+  "eval_bytes_per_sec": 105864.8,
+  "total_train_time_s": 553.3,
+  "peak_vram_mb": 6425.0,
+  "sample_text": "<title>Artificial intelligence</title>\n<text>In computer science, relation, selecting abilities or creatment\narea distributions of problems of the vera-into ten by making alternate that similar the game rule of the arbitrance.",
+  "history": [
+    {
+      "step": 1,
+      "elapsed_s": 0.97,
+      "train_bpb": 2.4561,
+      "val_bpb": 2.3521,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.75,
+      "eval_bytes_per_sec": 104587.0
+    },
+    {
+      "step": 200,
+      "elapsed_s": 140.29,
+      "train_bpb": 2.2014,
+      "val_bpb": 2.0527,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.886,
+      "eval_bytes_per_sec": 106719.1
+    },
+    {
+      "step": 400,
+      "elapsed_s": 276.91,
+      "train_bpb": 2.0149,
+      "val_bpb": 1.9569,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.836,
+      "eval_bytes_per_sec": 108578.7
+    },
+    {
+      "step": 600,
+      "elapsed_s": 413.19,
+      "train_bpb": 1.8951,
+      "val_bpb": 1.886,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.794,
+      "eval_bytes_per_sec": 106210.9
+    },
+    {
+      "step": 800,
+      "elapsed_s": 549.59,
+      "train_bpb": 1.8121,
+      "val_bpb": 1.8502,
+      "avg_patch_len": 1.0,
+      "active_compute_ratio": 1.0,
+      "prior_gate_mean": 0.774,
+      "eval_bytes_per_sec": 105780.4
+    }
+  ]
+}

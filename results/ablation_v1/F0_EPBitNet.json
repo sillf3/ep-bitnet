@@ -1,0 +1,105 @@
+{
+  "name": "F0_EPBitNet",
+  "model_cfg": {
+    "name": "F0_EPBitNet",
+    "backbone_type": "linear_ssm",
+    "use_bitlinear": true,
+    "chunk_mode": "entropy",
+    "fixed_stride": 4,
+    "max_chunk_len": 8,
+    "use_prior_residual": true,
+    "use_entropy_film": true,
+    "vocab_size": 256,
+    "d_model": 384,
+    "d_local": 192,
+    "n_layers": 5,
+    "n_heads": 6,
+    "ffn_mult": 2.667,
+    "local_enc_layers": 2,
+    "local_dec_layers": 2,
+    "chunk_attn_size": 64,
+    "max_seq_len": 1024
+  },
+  "train_cfg": {
+    "steps": 800,
+    "batch_size": 24,
+    "grad_accum": 2,
+    "seq_len": 512,
+    "lr": 0.0015,
+    "min_lr_ratio": 0.1,
+    "warmup_steps": 80,
+    "weight_decay": 0.05,
+    "grad_clip": 1.0,
+    "eval_every": 200,
+    "eval_batches": 32,
+    "seed": 42,
+    "use_bf16": true
+  },
+  "size": {
+    "total_params": 11543245.0,
+    "total_params_m": 11.543245,
+    "bit_params_m": 11.206656,
+    "fp16_params_m": 0.336589,
+    "quant_ratio": 0.9708410416654936,
+    "bf16_size_mb": 22.016992568969727,
+    "packed_size_mb": 2.7594034088134767
+  },
+  "best_val_bpb": 1.9214,
+  "best_step": 800,
+  "final_val_bpb": 1.9214,
+  "test_bpb": 1.8563,
+  "avg_patch_len": 3.18,
+  "prior_gate_mean": 0.803,
+  "train_bytes_per_sec": 57812.7,
+  "eval_bytes_per_sec": 193454.2,
+  "total_train_time_s": 340.08,
+  "peak_vram_mb": 6036.3,
+  "sample_text": "<title>Artificial intelligence</title>\n<text>In computer science, and area, including the Cathology referred a former concerns.\n* [http://www.cylictman-into technology.com/group/apsteague.html The Nga (architecture]]; e&lt;big",
+  "history": [
+    {
+      "step": 1,
+      "elapsed_s": 0.46,
+      "train_bpb": 2.4149,
+      "val_bpb": 2.3085,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.75,
+      "eval_bytes_per_sec": 224014.9
+    },
+    {
+      "step": 200,
+      "elapsed_s": 73.79,
+      "train_bpb": 2.1966,
+      "val_bpb": 2.0535,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.89,
+      "eval_bytes_per_sec": 211748.0
+    },
+    {
+      "step": 400,
+      "elapsed_s": 157.42,
+      "train_bpb": 2.036,
+      "val_bpb": 1.9915,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.821,
+      "eval_bytes_per_sec": 179493.1
+    },
+    {
+      "step": 600,
+      "elapsed_s": 248.03,
+      "train_bpb": 1.9574,
+      "val_bpb": 1.9422,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.814,
+      "eval_bytes_per_sec": 188119.4
+    },
+    {
+      "step": 800,
+      "elapsed_s": 337.97,
+      "train_bpb": 1.903,
+      "val_bpb": 1.9214,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.806,
+      "eval_bytes_per_sec": 186731.9
+    }
+  ]
+}

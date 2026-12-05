@@ -1,0 +1,29 @@
+# Virtual environments & Python caches
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Large datasets & cached prior tables (auto-downloaded / auto-built)
+data/enwik8
+data/enwik8.zip
+data/prior_cache/
+
+# Model checkpoints & scratch experiment outputs
+*.pt
+*.pth
+results/smoke/
+results/speedcheck/
+results/v2_vram_check/
+results/colab_verify/
+
+# Private local outreach/interview notes (do NOT push to public GitHub!)
+paper/UESTC_Lab_Outreach_and_Interview_Guide.md
+
+# Packaged upload archives & LaTeX build artifacts
+ep_bitnet_colab.zip
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc

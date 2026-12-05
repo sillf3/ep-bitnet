@@ -1,0 +1,105 @@
+{
+  "name": "A2_wo_EntropyFiLM",
+  "model_cfg": {
+    "name": "A2_wo_EntropyFiLM",
+    "backbone_type": "linear_ssm",
+    "use_bitlinear": true,
+    "chunk_mode": "entropy",
+    "fixed_stride": 4,
+    "max_chunk_len": 8,
+    "use_prior_residual": true,
+    "use_entropy_film": false,
+    "vocab_size": 256,
+    "d_model": 384,
+    "d_local": 192,
+    "n_layers": 5,
+    "n_heads": 6,
+    "ffn_mult": 2.667,
+    "local_enc_layers": 2,
+    "local_dec_layers": 2,
+    "chunk_attn_size": 64,
+    "max_seq_len": 1024
+  },
+  "train_cfg": {
+    "steps": 800,
+    "batch_size": 24,
+    "grad_accum": 2,
+    "seq_len": 512,
+    "lr": 0.0015,
+    "min_lr_ratio": 0.1,
+    "warmup_steps": 80,
+    "weight_decay": 0.05,
+    "grad_clip": 1.0,
+    "eval_every": 200,
+    "eval_batches": 32,
+    "seed": 42,
+    "use_bf16": true
+  },
+  "size": {
+    "total_params": 11384669.0,
+    "total_params_m": 11.384669,
+    "bit_params_m": 11.206656,
+    "fp16_params_m": 0.178013,
+    "quant_ratio": 0.9843637966110389,
+    "bf16_size_mb": 21.71453285217285,
+    "packed_size_mb": 2.4569436920166017
+  },
+  "best_val_bpb": 1.9307,
+  "best_step": 800,
+  "final_val_bpb": 1.9307,
+  "test_bpb": 1.8685,
+  "avg_patch_len": 3.18,
+  "prior_gate_mean": 0.793,
+  "train_bytes_per_sec": 24973.7,
+  "eval_bytes_per_sec": 183009.2,
+  "total_train_time_s": 787.26,
+  "peak_vram_mb": 5723.2,
+  "sample_text": "<title>Artificial intelligence</title>\n<text>In computer science, and are often use theme and sickname in [[English linker]] |\n begun by the United many other [[February 21]] [[India]], [[Poirot company|Exist (''Panny''). In t",
+  "history": [
+    {
+      "step": 1,
+      "elapsed_s": 0.38,
+      "train_bpb": 2.424,
+      "val_bpb": 2.323,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.75,
+      "eval_bytes_per_sec": 222694.2
+    },
+    {
+      "step": 200,
+      "elapsed_s": 72.62,
+      "train_bpb": 2.2051,
+      "val_bpb": 2.0642,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.862,
+      "eval_bytes_per_sec": 224546.2
+    },
+    {
+      "step": 400,
+      "elapsed_s": 171.58,
+      "train_bpb": 2.0431,
+      "val_bpb": 2.0015,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.823,
+      "eval_bytes_per_sec": 129307.1
+    },
+    {
+      "step": 600,
+      "elapsed_s": 531.5,
+      "train_bpb": 1.9634,
+      "val_bpb": 1.9539,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.808,
+      "eval_bytes_per_sec": 120177.6
+    },
+    {
+      "step": 800,
+      "elapsed_s": 785.19,
+      "train_bpb": 1.9102,
+      "val_bpb": 1.9307,
+      "avg_patch_len": 3.15,
+      "prior_gate_mean": 0.801,
+      "eval_bytes_per_sec": 190249.6
+    }
+  ]
+}
