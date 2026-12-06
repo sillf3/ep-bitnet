@@ -25,7 +25,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.model import EPBitNetModel, ModelConfig
-from src.prior import GPUByteNgramPrior
+from src.prior import CompactByteNgramPrior, GPUByteNgramPrior, load_any_prior
 
 STATE_BITS = 32
 FULL_RANGE = 1 << STATE_BITS
@@ -164,19 +164,78 @@ class ArithmeticDecoder:
         return sym
 
 
+def _initial_unigram_probs(prior, device: torch.device) -> np.ndarray:
+    if prior is None:
+        return np.full(256, 1.0 / 256.0, dtype=np.float64)
+    if isinstance(prior, CompactByteNgramPrior):
+        lp = prior._gather_full_logp(torch.zeros((1,), dtype=torch.int32, device=device))[0]
+        p = torch.exp(lp.float())
+        p = p / p.sum()
+        return p.cpu().numpy()
+    return torch.exp(prior.all_logp[0].float()).cpu().numpy()
+
+
+@torch.no_grad()
+def compress_prior_only_lossless(
+    prior,
+    raw_bytes: bytes,
+    device: torch.device,
+) -> dict:
+    """Bit-exact lossless compression using ONLY the statistical prior + 32-bit AC (zero neural params)."""
+    data = list(raw_bytes)
+    n = len(data)
+    init_p = _initial_unigram_probs(prior, device)
+
+    t0 = time.perf_counter()
+    enc = ArithmeticEncoder()
+    st = prior.init_step_state(1, device)
+    probs = init_p
+    for sym in data:
+        enc.encode_symbol(probs_to_cdf(probs), sym)
+        lp, _, _, _ = prior.step(torch.tensor([sym], dtype=torch.long, device=device), st)
+        p = torch.exp(lp[0].float())
+        p = p / p.sum()
+        probs = p.cpu().numpy()
+    compressed = enc.finish()
+    t_enc = time.perf_counter() - t0
+
+    t1 = time.perf_counter()
+    dec = ArithmeticDecoder(compressed)
+    st = prior.init_step_state(1, device)
+    probs = init_p
+    reconstructed: List[int] = []
+    for _ in range(n):
+        sym = dec.decode_symbol(probs_to_cdf(probs))
+        reconstructed.append(sym)
+        lp, _, _, _ = prior.step(torch.tensor([sym], dtype=torch.long, device=device), st)
+        p = torch.exp(lp[0].float())
+        p = p / p.sum()
+        probs = p.cpu().numpy()
+    t_dec = time.perf_counter() - t1
+
+    exact_match = (bytes(reconstructed) == raw_bytes)
+    assert exact_match, "PRIOR-ONLY LOSSLESS VERIFICATION FAILED!"
+    return {
+        "raw_bytes": n,
+        "exact_lossless": exact_match,
+        "compressed_bytes": len(compressed),
+        "bpb": round(len(compressed) * 8.0 / max(n, 1), 4),
+        "encode_time_s": round(t_enc, 3),
+        "decode_time_s": round(t_dec, 3),
+    }
+
+
 @torch.no_grad()
 def _predict_next_probs(
     model: EPBitNetModel,
-    prior: Optional[GPUByteNgramPrior],
+    prior,
     prefix: List[int],
     device: torch.device,
     ctx_window: int,
 ) -> np.ndarray:
-    """Strictly deterministic FP32 causal prediction of next byte given prefix."""
+    """Fallback sliding-window prediction (for hierarchical V1 models)."""
     if len(prefix) == 0:
-        if prior is not None:
-            return torch.exp(prior.all_logp[0].float()).cpu().numpy()
-        return np.full(256, 1.0 / 256.0, dtype=np.float64)
+        return _initial_unigram_probs(prior, device)
     window = prefix[-ctx_window:]
     x = torch.tensor([window], dtype=torch.long, device=device)
     logits, _ = model(x, prior=prior if model.needs_prior() else None)
@@ -187,34 +246,82 @@ def _predict_next_probs(
 @torch.no_grad()
 def compress_and_verify_lossless(
     model: EPBitNetModel,
-    prior: Optional[GPUByteNgramPrior],
+    prior,
     raw_bytes: bytes,
     device: torch.device,
     ctx_window: int = 256,
+    use_streaming: bool = True,
+    max_stream_len: Optional[int] = None,
 ) -> dict:
-    """Bit-exact lossless compress -> decompress verification + standard codec comparison."""
+    """Bit-exact lossless compress -> decompress verification (uses true O(1) forward_step when supported).
+
+    If max_stream_len is set (e.g. 512 for RoPE Transformer trained at L=512), resets inference
+    state cleanly every max_stream_len bytes to avoid unfair RoPE OOD extrapolation.
+    """
     model.eval()
     data = list(raw_bytes)
     n = len(data)
+    can_stream = (
+        use_streaming
+        and not model.is_hierarchical
+        and (not model.needs_prior() or hasattr(prior, "step"))
+    )
 
-    t0 = time.perf_counter()
-    enc = ArithmeticEncoder()
-    prefix: List[int] = []
-    for sym in data:
-        probs = _predict_next_probs(model, prior, prefix, device, ctx_window)
-        enc.encode_symbol(probs_to_cdf(probs), sym)
-        prefix.append(sym)
-    compressed = enc.finish()
-    t_enc = time.perf_counter() - t0
+    if can_stream:
+        init_p = _initial_unigram_probs(prior if model.needs_prior() else None, device)
+        dtype = next(model.parameters()).dtype
 
-    t1 = time.perf_counter()
-    dec = ArithmeticDecoder(compressed)
-    reconstructed: List[int] = []
-    for _ in range(n):
-        probs = _predict_next_probs(model, prior, reconstructed, device, ctx_window)
-        sym = dec.decode_symbol(probs_to_cdf(probs))
-        reconstructed.append(sym)
-    t_dec = time.perf_counter() - t1
+        t0 = time.perf_counter()
+        enc = ArithmeticEncoder()
+        st = model.init_inference_state(1, device, dtype, prior=prior)
+        probs = init_p
+        for idx, sym in enumerate(data):
+            if max_stream_len is not None and idx > 0 and (idx % max_stream_len) == 0:
+                st = model.init_inference_state(1, device, dtype, prior=prior)
+                probs = init_p
+            enc.encode_symbol(probs_to_cdf(probs), sym)
+            logits, st = model.forward_step(
+                torch.tensor([sym], dtype=torch.long, device=device), st, prior=prior
+            )
+            probs = F.softmax(logits[0].float(), dim=-1).cpu().numpy()
+        compressed = enc.finish()
+        t_enc = time.perf_counter() - t0
+
+        t1 = time.perf_counter()
+        dec = ArithmeticDecoder(compressed)
+        st = model.init_inference_state(1, device, dtype, prior=prior)
+        probs = init_p
+        reconstructed: List[int] = []
+        for idx in range(n):
+            if max_stream_len is not None and idx > 0 and (idx % max_stream_len) == 0:
+                st = model.init_inference_state(1, device, dtype, prior=prior)
+                probs = init_p
+            sym = dec.decode_symbol(probs_to_cdf(probs))
+            reconstructed.append(sym)
+            logits, st = model.forward_step(
+                torch.tensor([sym], dtype=torch.long, device=device), st, prior=prior
+            )
+            probs = F.softmax(logits[0].float(), dim=-1).cpu().numpy()
+        t_dec = time.perf_counter() - t1
+    else:
+        t0 = time.perf_counter()
+        enc = ArithmeticEncoder()
+        prefix: List[int] = []
+        for sym in data:
+            probs = _predict_next_probs(model, prior, prefix, device, ctx_window)
+            enc.encode_symbol(probs_to_cdf(probs), sym)
+            prefix.append(sym)
+        compressed = enc.finish()
+        t_enc = time.perf_counter() - t0
+
+        t1 = time.perf_counter()
+        dec = ArithmeticDecoder(compressed)
+        reconstructed = []
+        for _ in range(n):
+            probs = _predict_next_probs(model, prior, reconstructed, device, ctx_window)
+            sym = dec.decode_symbol(probs_to_cdf(probs))
+            reconstructed.append(sym)
+        t_dec = time.perf_counter() - t1
 
     decoded_bytes = bytes(reconstructed)
     exact_match = (decoded_bytes == raw_bytes)
@@ -227,6 +334,7 @@ def compress_and_verify_lossless(
     return {
         "raw_bytes": n,
         "exact_lossless": exact_match,
+        "streaming_o1": can_stream,
         "ep_bitnet_bytes": len(compressed),
         "ep_bitnet_bpb": round(len(compressed) * 8.0 / max(n, 1), 4),
         "zlib_bytes": zlib_sz,
@@ -235,8 +343,8 @@ def compress_and_verify_lossless(
         "bz2_bpb": round(bz2_sz * 8.0 / max(n, 1), 4),
         "lzma_bytes": lzma_sz,
         "lzma_bpb": round(lzma_sz * 8.0 / max(n, 1), 4),
-        "encode_time_s": round(t_enc, 2),
-        "decode_time_s": round(t_dec, 2),
+        "encode_time_s": round(t_enc, 3),
+        "decode_time_s": round(t_dec, 3),
     }
 
 
@@ -255,7 +363,7 @@ def main() -> None:
     cfg = ModelConfig(**ckpt["model_cfg"])
     model = EPBitNetModel(cfg).to(device)
     model.load_state_dict(ckpt["model_state_dict"])
-    prior = GPUByteNgramPrior.load(args.prior, map_location=device).to(device) if args.prior else None
+    prior = load_any_prior(args.prior, map_location=device).to(device) if args.prior else None
 
     with open(args.input_file, "rb") as f:
         f.seek(args.offset)

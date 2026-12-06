@@ -1,0 +1,120 @@
+{
+  "n_packets": 20,
+  "packet_bytes": 1024,
+  "packets_bpb_mean_std": {
+    "gzip9": {
+      "mean_bpb": 3.8395,
+      "std_bpb": 0.9641,
+      "mean_bytes": 491.4
+    },
+    "bzip2_9": {
+      "mean_bpb": 4.2953,
+      "std_bpb": 0.9803,
+      "mean_bytes": 549.8
+    },
+    "lzma9": {
+      "mean_bpb": 4.5406,
+      "std_bpb": 1.0697,
+      "mean_bytes": 581.2
+    },
+    "zstd19_dict110KB": {
+      "mean_bpb": 2.7949,
+      "std_bpb": 0.6061,
+      "mean_bytes": 357.8
+    },
+    "zstd19_dict1.4MB": {
+      "mean_bpb": 2.5957,
+      "std_bpb": 0.5353,
+      "mean_bytes": 332.2
+    },
+    "Pure_Compact_Prior": {
+      "mean_bpb": 2.5277,
+      "std_bpb": 0.5615,
+      "mean_bytes": 323.5
+    },
+    "V4_B0_Transformer": {
+      "mean_bpb": 1.6645,
+      "std_bpb": 0.4255,
+      "mean_bytes": 213.1
+    },
+    "V4_B0_Plus_AntiShadow": {
+      "mean_bpb": 1.5777,
+      "std_bpb": 0.3984,
+      "mean_bytes": 202.0
+    },
+    "V4_B1_LinearSSM": {
+      "mean_bpb": 1.7051,
+      "std_bpb": 0.4643,
+      "mean_bytes": 218.2
+    },
+    "V4_MoD_NoDeltaT_BitNet": {
+      "mean_bpb": 1.7824,
+      "std_bpb": 0.431,
+      "mean_bytes": 228.1
+    }
+  },
+  "contiguous_16kb": {
+    "gzip9": {
+      "bytes": 3863,
+      "bpb": 3.7725,
+      "exact_lossless": true
+    },
+    "bzip2_9": {
+      "bytes": 3735,
+      "bpb": 3.6475,
+      "exact_lossless": true
+    },
+    "lzma9": {
+      "bytes": 3872,
+      "bpb": 3.7812,
+      "exact_lossless": true
+    },
+    "zstd19_dict110KB": {
+      "bytes": 2986,
+      "bpb": 2.916,
+      "exact_lossless": true
+    },
+    "zstd19_dict1.4MB": {
+      "bytes": 2672,
+      "bpb": 2.6094,
+      "exact_lossless": true
+    },
+    "Pure_Compact_Prior": {
+      "bytes": 2440,
+      "bpb": 2.3828,
+      "exact_lossless": true
+    },
+    "V4_B0_Transformer": {
+      "bytes": 1766,
+      "bpb": 1.7246,
+      "exact_lossless": true,
+      "enc_s": 31.081,
+      "dec_s": 31.453,
+      "stream_mode": "chunked-512 (RoPE cap)"
+    },
+    "V4_B0_Plus_AntiShadow": {
+      "bytes": 1708,
+      "bpb": 1.668,
+      "exact_lossless": true,
+      "enc_s": 62.021,
+      "dec_s": 61.962,
+      "stream_mode": "chunked-512 (RoPE cap)"
+    },
+    "V4_B1_LinearSSM": {
+      "bytes": 1736,
+      "bpb": 1.6953,
+      "exact_lossless": true,
+      "enc_s": 46.43,
+      "dec_s": 47.278,
+      "stream_mode": "continuous O(1) stream"
+    },
+    "V4_MoD_NoDeltaT_BitNet": {
+      "bytes": 1798,
+      "bpb": 1.7559,
+      "exact_lossless": true,
+      "enc_s": 128.888,
+      "dec_s": 128.694,
+      "stream_mode": "continuous O(1) stream"
+    }
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "V4_B0_Transformer": [
+    {
+      "seq_len": 512,
+      "state_kv_mb": 4.5,
+      "peak_vram_mb": 37.6,
+      "ms_per_byte": 4.0,
+      "bytes_per_sec": 250.0,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 1024,
+      "state_kv_mb": 9.0,
+      "peak_vram_mb": 42.8,
+      "ms_per_byte": 3.77,
+      "bytes_per_sec": 265.2,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 2048,
+      "state_kv_mb": 18.0,
+      "peak_vram_mb": 58.4,
+      "ms_per_byte": 4.046,
+      "bytes_per_sec": 247.1,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 4096,
+      "state_kv_mb": 36.0,
+      "peak_vram_mb": 79.6,
+      "ms_per_byte": 4.475,
+      "bytes_per_sec": 223.5,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 8192,
+      "state_kv_mb": 72.0,
+      "peak_vram_mb": 127.6,
+      "ms_per_byte": 5.178,
+      "bytes_per_sec": 193.1,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 16384,
+      "state_kv_mb": 144.0,
+      "peak_vram_mb": 223.6,
+      "ms_per_byte": 7.271,
+      "bytes_per_sec": 137.5,
+      "mid_active_rate": 1.0
+    }
+  ],
+  "V4_Flat_BF16": [
+    {
+      "seq_len": 512,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 10.447,
+      "bytes_per_sec": 95.7,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 1024,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 10.498,
+      "bytes_per_sec": 95.3,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 2048,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 10.653,
+      "bytes_per_sec": 93.9,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 4096,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 10.501,
+      "bytes_per_sec": 95.2,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 8192,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 10.496,
+      "bytes_per_sec": 95.3,
+      "mid_active_rate": 1.0
+    },
+    {
+      "seq_len": 16384,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 11.327,
+      "bytes_per_sec": 88.3,
+      "mid_active_rate": 1.0
+    }
+  ],
+  "V4_MoD_BF16": [
+    {
+      "seq_len": 512,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 9.677,
+      "bytes_per_sec": 103.3,
+      "mid_active_rate": 0.4766
+    },
+    {
+      "seq_len": 1024,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 8.615,
+      "bytes_per_sec": 116.1,
+      "mid_active_rate": 0.4219
+    },
+    {
+      "seq_len": 2048,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 9.048,
+      "bytes_per_sec": 110.5,
+      "mid_active_rate": 0.4248
+    },
+    {
+      "seq_len": 4096,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 9.423,
+      "bytes_per_sec": 106.1,
+      "mid_active_rate": 0.4465
+    },
+    {
+      "seq_len": 8192,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 9.524,
+      "bytes_per_sec": 105.0,
+      "mid_active_rate": 0.4619
+    },
+    {
+      "seq_len": 16384,
+      "state_kv_mb": 0.576,
+      "peak_vram_mb": 34.3,
+      "ms_per_byte": 8.367,
+      "bytes_per_sec": 119.5,
+      "mid_active_rate": 0.4543
+    }
+  ]
+}

@@ -1,4 +1,13 @@
-"""Unified Byte-Level Model supporting all 7 Ablation Configurations (B0, B1, F0, A1-A4)."""
+"""Unified Byte-Level Model supporting all V1-V4 Configurations.
+
+Covers:
+  - V1 (7 configs): B0_Transformer, B1_LinearSSM, F0_EPBitNet, A1-A4
+  - V2 (4 configs): V2A-V2D (Flat & Causal Entropy-MoD)
+  - V3 (5 configs): V3A-V3E (Anti-Shadowing Prior-Dropout + Aux Loss)
+  - V4 (13 configs): Compact 1.4MB Prior + single_norm BitLinear + delta_t Entropy-MoD
+                     + B0_Plus_AntiShadow + RandomMoD + Dense4L + 4 single-factor ablations
+                     + True O(1) streaming forward_step() inference.
+"""
 
 from __future__ import annotations
 
@@ -22,7 +31,6 @@ from .chunking import (
     compute_entropy_boundaries,
     compute_fixed_boundaries,
 )
-from .prior import GPUByteNgramPrior
 
 
 @dataclass
@@ -30,25 +38,29 @@ class ModelConfig:
     """Configuration defining any baseline or ablation variant."""
 
     name: str
-    backbone_type: str = "linear_ssm"  # "transformer" or "linear_ssm"
-    use_bitlinear: bool = True         # 1.58-bit ternary weights vs BF16
-    chunk_mode: str = "entropy"        # "none", "entropy", "fixed"
-    fixed_stride: int = 4              # used when chunk_mode == "fixed"
-    max_chunk_len: int = 8             # cap for entropy chunking
-    use_prior_residual: bool = True    # add gated log P_stat to final logits
-    prior_dropout: float = 0.0         # V3: randomly drop prior residual during training
-    aux_neural_loss_weight: float = 0.0  # V3: unshadowed CE loss directly on pure neural logits
-    prior_gate_init_bias: float = 0.0  # V3: negative bias starts neural-first (no early crutch)
-    use_entropy_film: bool = True      # inject entropy/probability FiLM & gate mod in each layer
-    use_entropy_mod: bool = False      # V2-B: strictly causal Entropy-Bypass Mixture-of-Depths
-    mod_threshold: float = 0.0         # causal threshold on 0.5*(S_norm + H_norm); 0.0 ~= 48.5% active
+    backbone_type: str = "linear_ssm"     # "transformer" or "linear_ssm"
+    use_bitlinear: bool = True            # 1.58-bit ternary weights vs BF16
+    single_norm: bool = False             # V4: avoid double RMSNorm after block norm+EntropyFiLM
+    chunk_mode: str = "entropy"           # "none", "entropy", "fixed"
+    fixed_stride: int = 4                 # used when chunk_mode == "fixed"
+    max_chunk_len: int = 8                # cap for entropy chunking
+    use_prior_residual: bool = True       # add gated log P_stat to final logits
+    prior_dropout: float = 0.0            # V3/V4: randomly drop prior residual during training
+    aux_neural_loss_weight: float = 0.0   # V3/V4: unshadowed CE loss directly on pure neural logits
+    prior_gate_init_bias: float = 0.0     # V3/V4: negative bias starts neural-first (no early crutch)
+    use_entropy_film: bool = True         # inject entropy/probability FiLM & gate mod in each layer
+    use_entropy_mod: bool = False         # V2-V4: strictly causal Entropy-Bypass Mixture-of-Depths
+    use_mod_delta_t: bool = False         # V4: inject continuous-time delta_t decay & feature in MoD
+    mod_routing_mode: str = "entropy"     # "entropy" or "random" (V4 Random-MoD control)
+    random_mod_rate: float = 0.50         # active fraction when mod_routing_mode == "random"
+    mod_threshold: float = 0.0            # causal threshold on 0.5*(S_norm + H_norm)
 
     vocab_size: int = 256
     d_model: int = 384
     d_local: int = 192
     n_layers: int = 6
     n_heads: int = 6
-    ffn_mult: float = 2.667            # SwiGLU hidden dim ~= round(d * ffn_mult / 64) * 64
+    ffn_mult: float = 2.667               # SwiGLU hidden dim ~= round(d * ffn_mult / 32) * 32
     local_enc_layers: int = 2
     local_dec_layers: int = 2
     chunk_attn_size: int = 64
@@ -63,20 +75,281 @@ class ModelConfig:
 
 
 SCALE_PRESETS = {
-    "small": {"d_model": 256, "d_local": 128, "n_layers": 4, "n_heads": 4, "hier_layers": 4},   # ~3.6M
-    "base":  {"d_model": 384, "d_local": 192, "n_layers": 6, "n_heads": 6, "hier_layers": 5},   # ~11.9M
-    "large": {"d_model": 512, "d_local": 256, "n_layers": 8, "n_heads": 8, "hier_layers": 7},   # ~28.5M
+    "small":  {"d_model": 256, "d_local": 128, "n_layers": 4, "n_heads": 4, "hier_layers": 4},   # ~3.6M
+    "small6": {"d_model": 256, "d_local": 128, "n_layers": 6, "n_heads": 4, "hier_layers": 5},   # ~5.1M (exact 6L MoD vs 4L Dense = 66.7%)
+    "base":   {"d_model": 384, "d_local": 192, "n_layers": 6, "n_heads": 6, "hier_layers": 5},   # ~11.9M
+    "large":  {"d_model": 512, "d_local": 256, "n_layers": 8, "n_heads": 8, "hier_layers": 7},   # ~28.5M
 }
 
 
+def get_v4_configs(scale: str = "small6") -> Dict[str, ModelConfig]:
+    """Return the complete 13-variant V4 benchmark & reviewer-control suite."""
+    if scale not in SCALE_PRESETS:
+        raise ValueError(f"Unknown scale '{scale}'. Choose from {list(SCALE_PRESETS.keys())}")
+    sp = SCALE_PRESETS[scale]
+    dm, nl, nh = sp["d_model"], sp["n_layers"], sp["n_heads"]
+    dense_iso_layers = max(2, nl - (nl - 2) // 2)  # 6L -> 4L (exact 66.7% Iso-FLOP match for 50% middle MoD)
+
+    return {
+        # --- Gold & Fair-Prior Baselines ---
+        "V4_B0_Transformer": ModelConfig(
+            name="V4_B0_Transformer",
+            backbone_type="transformer",
+            use_bitlinear=False,
+            chunk_mode="none",
+            use_prior_residual=False,
+            use_entropy_film=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=2.84,
+        ),
+        "V4_B0_Plus_AntiShadow": ModelConfig(
+            name="V4_B0_Plus_AntiShadow",
+            backbone_type="transformer",
+            use_bitlinear=False,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=2.84,
+        ),
+        "V4_B1_LinearSSM": ModelConfig(
+            name="V4_B1_LinearSSM",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=False,
+            use_entropy_film=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # --- V4 Core Architecture Variants ---
+        "V4_Flat_BF16": ModelConfig(
+            name="V4_Flat_BF16",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_entropy_mod=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        "V4_MoD_BF16": ModelConfig(
+            name="V4_MoD_BF16",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_entropy_mod=True,
+            use_mod_delta_t=True,
+            mod_routing_mode="entropy",
+            mod_threshold=0.0,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        "V4_MoD_NoDeltaT_BF16": ModelConfig(
+            name="V4_MoD_NoDeltaT_BF16",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_entropy_mod=True,
+            use_mod_delta_t=False,
+            mod_routing_mode="entropy",
+            mod_threshold=0.0,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        "V4_RandomMoD_BF16": ModelConfig(
+            name="V4_RandomMoD_BF16",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_entropy_mod=True,
+            use_mod_delta_t=True,
+            mod_routing_mode="random",
+            random_mod_rate=0.48,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        "V4_Dense4L_BF16": ModelConfig(
+            name="V4_Dense4L_BF16",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_entropy_mod=False,
+            d_model=dm,
+            n_layers=dense_iso_layers,
+            n_heads=nh,
+        ),
+        "V4_MoD_BitNet": ModelConfig(
+            name="V4_MoD_BitNet",
+            backbone_type="linear_ssm",
+            use_bitlinear=True,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_entropy_mod=True,
+            use_mod_delta_t=True,
+            mod_routing_mode="entropy",
+            mod_threshold=0.0,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        "V4_MoD_NoDeltaT_BitNet": ModelConfig(
+            name="V4_MoD_NoDeltaT_BitNet",
+            backbone_type="linear_ssm",
+            use_bitlinear=True,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_entropy_mod=True,
+            use_mod_delta_t=False,
+            mod_routing_mode="entropy",
+            mod_threshold=0.0,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # --- Single-Factor Anti-Shadowing & FiLM Decomposition Ablations ---
+        "V4_Abl_NaiveCrutch": ModelConfig(
+            name="V4_Abl_NaiveCrutch",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.0,
+            aux_neural_loss_weight=0.0,
+            prior_gate_init_bias=0.0,
+            use_entropy_film=True,
+            use_entropy_mod=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        "V4_Abl_NoInitBias": ModelConfig(
+            name="V4_Abl_NoInitBias",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=0.0,
+            use_entropy_film=True,
+            use_entropy_mod=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        "V4_Abl_NoPriorDrop": ModelConfig(
+            name="V4_Abl_NoPriorDrop",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.0,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_entropy_mod=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        "V4_Abl_NoAuxLoss": ModelConfig(
+            name="V4_Abl_NoAuxLoss",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.0,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_entropy_mod=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        "V4_Abl_FiLMOnly": ModelConfig(
+            name="V4_Abl_FiLMOnly",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_prior_residual=False,
+            prior_dropout=0.0,
+            aux_neural_loss_weight=0.0,
+            use_entropy_film=True,
+            use_entropy_mod=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+    }
+
+
 def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
-    """Return matched-parameter benchmark & ablation configs at scale in {small, base, large}."""
+    """Return all V1-V4 matched-parameter configs at scale in {small, small6, base, large}."""
     if scale not in SCALE_PRESETS:
         raise ValueError(f"Unknown scale '{scale}'. Choose from {list(SCALE_PRESETS.keys())}")
     sp = SCALE_PRESETS[scale]
     dm, dl, nl, nh, hl = sp["d_model"], sp["d_local"], sp["n_layers"], sp["n_heads"], sp["hier_layers"]
 
-    return {
+    cfgs = {
         "B0_Transformer": ModelConfig(
             name="B0_Transformer",
             backbone_type="transformer",
@@ -176,7 +449,6 @@ def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
             local_enc_layers=2,
             local_dec_layers=2,
         ),
-        # --- V2 Breakthrough Variants (Eliminating cross-chunk o_{m-1} latency) ---
         "V2A_FlatEPBitNet": ModelConfig(
             name="V2A_FlatEPBitNet",
             backbone_type="linear_ssm",
@@ -227,7 +499,6 @@ def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
             n_layers=nl,
             n_heads=nh,
         ),
-        # --- V3 Anti-Shadowing Variants (Eliminating Prior Crutch / Gradient Shadowing) ---
         "V3A_NoCrutch_BitNet": ModelConfig(
             name="V3A_NoCrutch_BitNet",
             backbone_type="linear_ssm",
@@ -301,6 +572,8 @@ def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
             n_heads=nh,
         ),
     }
+    cfgs.update(get_v4_configs(scale))
+    return cfgs
 
 
 class LocalByteBlock(nn.Module):
@@ -332,7 +605,7 @@ class LocalByteBlock(nn.Module):
 
 
 class EPBitNetModel(nn.Module):
-    """Unified byte-level language model covering B0, B1, F0, and A1-A4."""
+    """Unified byte-level language model covering all V1-V4 variants + O(1) forward_step()."""
 
     def __init__(self, cfg: ModelConfig):
         super().__init__()
@@ -342,7 +615,6 @@ class EPBitNetModel(nn.Module):
         emb_dim = cfg.d_local if self.is_hierarchical else cfg.d_model
         self.byte_emb = nn.Embedding(cfg.vocab_size, emb_dim)
 
-        # Optional causal entropy input embedding when FiLM is active
         if cfg.use_entropy_film:
             self.ent_in_proj = nn.Linear(3, emb_dim)
             nn.init.zeros_(self.ent_in_proj.weight)
@@ -370,7 +642,6 @@ class EPBitNetModel(nn.Module):
                 max_chunk_len=cfg.max_chunk_len,
                 use_bitlinear=cfg.use_bitlinear,
             )
-            # Fuse byte local feature + previous patch context
             self.dec_fuse = make_linear(
                 cfg.d_local * 2, cfg.d_local, use_bitlinear=cfg.use_bitlinear, bias=False
             )
@@ -392,10 +663,12 @@ class EPBitNetModel(nn.Module):
             self.dec_fuse = None
             self.local_decoder = None
 
-        # Main backbone blocks
         main_ffn = cfg.ffn_hidden(cfg.d_model)
+        self.mid_ent_dim = 4 if (cfg.use_entropy_mod and cfg.use_mod_delta_t) else 3
         blocks = []
-        for _ in range(cfg.n_layers):
+        for idx in range(cfg.n_layers):
+            is_mid_mod = cfg.use_entropy_mod and (0 < idx < cfg.n_layers - 1)
+            blk_ent_dim = self.mid_ent_dim if is_mid_mod else 3
             if cfg.backbone_type == "transformer":
                 blocks.append(
                     TransformerBlock(
@@ -403,6 +676,8 @@ class EPBitNetModel(nn.Module):
                         n_heads=cfg.n_heads,
                         ffn_hidden=main_ffn,
                         max_seq_len=cfg.max_seq_len,
+                        use_entropy_film=cfg.use_entropy_film,
+                        ent_dim=blk_ent_dim,
                     )
                 )
             elif cfg.backbone_type == "linear_ssm":
@@ -413,7 +688,9 @@ class EPBitNetModel(nn.Module):
                         ffn_hidden=main_ffn,
                         use_bitlinear=cfg.use_bitlinear,
                         use_entropy_film=cfg.use_entropy_film,
+                        ent_dim=blk_ent_dim,
                         chunk_size=cfg.chunk_attn_size,
+                        single_norm=cfg.single_norm,
                     )
                 )
             else:
@@ -422,10 +699,8 @@ class EPBitNetModel(nn.Module):
 
         out_dim = cfg.d_local if self.is_hierarchical else cfg.d_model
         self.final_norm = RMSNorm(out_dim)
-        # Keep tiny 256-way LM head in full precision (standard BitNet b1.58 practice)
         self.lm_head = nn.Linear(out_dim, cfg.vocab_size, bias=False)
 
-        # Entropy-gated residual fusion weight for log P_stat
         if cfg.use_prior_residual:
             self.prior_gate = nn.Sequential(
                 nn.Linear(out_dim + 3, 32),
@@ -437,17 +712,15 @@ class EPBitNetModel(nn.Module):
         else:
             self.prior_gate = None
 
-        # Differentiable routing amplitude gate for Causal Entropy-Bypass MoD (V2-B)
         if cfg.use_entropy_mod:
             assert not self.is_hierarchical and cfg.n_layers >= 3, (
                 "Entropy-MoD requires flat backbone with n_layers >= 3"
             )
             self.mod_gate = nn.Sequential(
-                nn.Linear(cfg.d_model + 3, 32),
+                nn.Linear(cfg.d_model + self.mid_ent_dim, 32),
                 nn.SiLU(),
                 nn.Linear(32, 1),
             )
-            # Initialize near 2 * sigmoid(0) = 1.0 for clean residual flow at step 0
             nn.init.zeros_(self.mod_gate[-1].weight)
             nn.init.zeros_(self.mod_gate[-1].bias)
         else:
@@ -464,13 +737,30 @@ class EPBitNetModel(nn.Module):
             self.cfg.chunk_mode == "entropy"
             or self.cfg.use_prior_residual
             or self.cfg.use_entropy_film
-            or self.cfg.use_entropy_mod
+            or (self.cfg.use_entropy_mod and self.cfg.mod_routing_mode == "entropy")
         )
+
+    def _sample_random_mod_mask(self, B: int, T: int, device: torch.device, x: torch.Tensor) -> torch.Tensor:
+        """Strictly causal random routing mask for V4_RandomMoD_BF16 control.
+
+        During training: independent i.i.d. Bernoulli(random_mod_rate) per byte.
+        During eval: deterministic per-byte hash of position t only (100% reproducible, strictly causal!).
+        """
+        if self.training:
+            active = torch.rand((B, T), device=device) < self.cfg.random_mod_rate
+        else:
+            # Deterministic position-only hash in [0, 1) (strictly causal: zero dependence on x_{>t})
+            pos = torch.arange(T, device=device, dtype=torch.int64)
+            hashed = ((pos * 2654435761) ^ (pos >> 16)) & 0xFFFF
+            u = hashed.float() / 65536.0
+            active = (u < self.cfg.random_mod_rate).unsqueeze(0).expand(B, T).clone()
+        active[:, 0] = True
+        return active
 
     def forward(
         self,
         x: torch.Tensor,
-        prior: Optional[GPUByteNgramPrior] = None,
+        prior=None,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
         """Forward pass returning logits (B, T, 256) and diagnostic stats."""
         B, T = x.shape
@@ -478,6 +768,7 @@ class EPBitNetModel(nn.Module):
             "avg_patch_len": 1.0,
             "prior_gate_mean": 0.0,
             "active_compute_ratio": 1.0,
+            "padded_compute_ratio": 1.0,
         }
 
         log_p_next: Optional[torch.Tensor] = None
@@ -485,7 +776,7 @@ class EPBitNetModel(nn.Module):
         surprise_curr: Optional[torch.Tensor] = None
 
         if self.needs_prior():
-            assert prior is not None, f"Model {self.cfg.name} requires a GPUByteNgramPrior!"
+            assert prior is not None, f"Model {self.cfg.name} requires a statistical prior!"
             log_p_next, entropy_next, surprise_curr = prior(x)
             e_feat = prior.normalized_entropy_features(entropy_next, surprise_curr)
 
@@ -494,11 +785,9 @@ class EPBitNetModel(nn.Module):
             h = h + self.ent_in_proj(e_feat.to(h.dtype))
 
         if self.is_hierarchical:
-            # Stage 1: Local causal byte encoder
             for blk in self.local_encoder:
                 h = blk(h, e_feat=e_feat if self.cfg.use_entropy_film else None)
 
-            # Stage 2: Causal chunking (entropy-driven or fixed-stride)
             if self.cfg.chunk_mode == "entropy":
                 boundary = compute_entropy_boundaries(
                     surprise_curr,
@@ -513,76 +802,89 @@ class EPBitNetModel(nn.Module):
             dummy_e = e_feat if e_feat is not None else torch.zeros(B, T, 3, device=x.device, dtype=h.dtype)
             z, patch_e, meta = self.patcher.pack(h, dummy_e, boundary)
             stats["avg_patch_len"] = meta.avg_patch_len
-            stats["active_compute_ratio"] = 1.0 / max(meta.avg_patch_len, 1.0)
+            # Honest FLOP-weighted compute ratio accounting for local enc/dec + main backbone
+            local_w = float((self.cfg.local_enc_layers + self.cfg.local_dec_layers) * (self.cfg.d_local ** 2))
+            main_w = float(self.cfg.n_layers * (self.cfg.d_model ** 2))
+            stats["active_compute_ratio"] = (local_w + main_w / max(meta.avg_patch_len, 1.0)) / (local_w + main_w)
+            stats["padded_compute_ratio"] = (local_w + main_w * (z.size(1) / float(T))) / (local_w + main_w)
 
-            # Stage 3: Main backbone at compressed patch resolution M << T
             for blk in self.blocks:
                 z = blk(z, e_feat=patch_e if self.cfg.use_entropy_film else None)
 
-            # Stage 4: Strictly causal unpack (o_{m-1}) + local byte decoder
             patch_ctx = self.patcher.unpack_causal(z, meta)
             h = h + self.dec_fuse(torch.cat([h, patch_ctx], dim=-1))
             for blk in self.local_decoder:
                 h = blk(h, e_feat=e_feat if self.cfg.use_entropy_film else None)
         elif self.cfg.use_entropy_mod:
-            # V2-B: Strictly Causal Entropy-Bypass Mixture-of-Depths (MoD)
-            # Layer 0 (dense entry) -> Middle Layers 1..L-2 (ONLY high-entropy bytes) -> Layer L-1 (dense exit)
-            assert e_feat is not None
             film_e = e_feat if self.cfg.use_entropy_film else None
-
-            # Layer 0: full byte resolution entry mixing
             h = self.blocks[0](h, e_feat=film_e)
 
-            # Strictly causal per-byte difficulty score (depends ONLY on x_{<=t})
-            difficulty = 0.5 * e_feat[..., 0] + 0.5 * e_feat[..., 1]  # (B, T)
-            active = difficulty > self.cfg.mod_threshold
-            active[:, 0] = True  # guarantee >= 1 active byte per sequence
+            if self.cfg.mod_routing_mode == "random":
+                active = self._sample_random_mod_mask(B, T, h.device, x)
+            else:
+                assert e_feat is not None
+                difficulty = 0.5 * e_feat[..., 0] + 0.5 * e_feat[..., 1]
+                active = difficulty > self.cfg.mod_threshold
+                active[:, 0] = True
 
-            pos_in_sub = torch.cumsum(active.to(torch.int64), dim=1) - 1  # (B, T)
-            n_active_per_row = active.sum(dim=1)  # (B,)
+            pos_in_sub = torch.cumsum(active.to(torch.int64), dim=1) - 1
+            n_active_per_row = active.sum(dim=1)
             M_act = int(n_active_per_row.max().item())
 
-            # Pack active bytes (unique slot per active byte, zero Python loops)
             D = h.size(-1)
             active_f = active.unsqueeze(-1).to(h.dtype)
             idx_d = pos_in_sub.unsqueeze(-1).expand(B, T, D)
             x_sub = torch.zeros(B, M_act, D, device=h.device, dtype=h.dtype)
             x_sub.scatter_add_(1, idx_d, h * active_f)
 
-            E_dim = e_feat.size(-1)
-            idx_e = pos_in_sub.unsqueeze(-1).expand(B, T, E_dim)
-            e_sub = torch.zeros(B, M_act, E_dim, device=h.device, dtype=e_feat.dtype)
-            e_sub.scatter_add_(1, idx_e, e_feat * active.unsqueeze(-1).to(e_feat.dtype))
+            if e_feat is not None:
+                E_dim = e_feat.size(-1)
+                idx_e = pos_in_sub.unsqueeze(-1).expand(B, T, E_dim)
+                e_sub = torch.zeros(B, M_act, E_dim, device=h.device, dtype=e_feat.dtype)
+                e_sub.scatter_add_(1, idx_e, e_feat * active.unsqueeze(-1).to(e_feat.dtype))
+            else:
+                e_sub = torch.zeros(B, M_act, 3, device=h.device, dtype=torch.float32)
 
-            # Boolean valid mask for active subsequence (eliminates padding FLOPs in SwiGLU FFN)
             valid_sub = torch.arange(M_act, device=h.device).unsqueeze(0) < n_active_per_row.unsqueeze(1)
 
-            # Deep core layers 1 .. L-2 run ONLY on high-entropy subsequence
+            # V4: Exact strictly-causal step gap delta_t_k = t_k - t_{k-1} across skipped bytes
+            delta_t_sub: Optional[torch.Tensor] = None
+            e_mid = e_sub
+            if self.cfg.use_mod_delta_t:
+                t_grid = torch.arange(T, device=h.device, dtype=torch.float32).unsqueeze(0).expand(B, T)
+                t_sub = torch.zeros(B, M_act, device=h.device, dtype=torch.float32)
+                t_sub.scatter_add_(1, pos_in_sub, t_grid * active.float())
+                delta_t_sub = torch.ones_like(t_sub)
+                if M_act > 1:
+                    delta_t_sub[:, 1:] = (t_sub[:, 1:] - t_sub[:, :-1]).clamp(min=1.0)
+                delta_t_sub = torch.where(valid_sub, delta_t_sub, torch.ones_like(delta_t_sub))
+                log_dt = torch.log(delta_t_sub).unsqueeze(-1)  # >= 0.0
+                e_mid = torch.cat([e_sub, log_dt.to(e_sub.dtype)], dim=-1)
+
             z_sub = x_sub
             for blk in self.blocks[1:-1]:
                 z_sub = blk(
                     z_sub,
-                    e_feat=e_sub if self.cfg.use_entropy_film else None,
+                    e_feat=e_mid if self.cfg.use_entropy_film else None,
                     valid_mask=valid_sub,
+                    delta_t=delta_t_sub,
                 )
 
-            # Differentiable routing amplitude gate on accumulated deep-core residual
-            gate_in = torch.cat([z_sub, e_sub.to(z_sub.dtype)], dim=-1)
-            r_w = 2.0 * torch.sigmoid(self.mod_gate(gate_in))  # (B, M_act, 1)
+            gate_in = torch.cat([z_sub, e_mid.to(z_sub.dtype)], dim=-1)
+            r_w = 2.0 * torch.sigmoid(self.mod_gate(gate_in))
             delta_sub = (z_sub - x_sub) * r_w
 
-            # Scatter deep residual back to active bytes (inactive bytes take pure identity skip)
             delta_full = torch.gather(delta_sub, 1, idx_d)
             h = h + delta_full * active_f
 
-            # Layer L-1: full byte resolution exit mixing
             h = self.blocks[-1](h, e_feat=film_e)
 
             mid_ratio = float(active.float().mean().item())
+            padded_ratio = float(M_act) / float(T)
             n_mid = len(self.blocks) - 2
             stats["active_compute_ratio"] = (2.0 + n_mid * mid_ratio) / float(len(self.blocks))
+            stats["padded_compute_ratio"] = (2.0 + n_mid * padded_ratio) / float(len(self.blocks))
         else:
-            # Flat dense sequence model (B0 Transformer / B1 Linear-SSM / V2-A Flat EP-BitNet)
             for blk in self.blocks:
                 h = blk(h, e_feat=e_feat if self.cfg.use_entropy_film else None)
 
@@ -593,8 +895,7 @@ class EPBitNetModel(nn.Module):
 
         if self.prior_gate is not None and log_p_next is not None and e_feat is not None:
             gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
-            # Gate in [0, 1.5] so model can amplify or mute prior flexibly per byte
-            lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))  # (B, T, 1)
+            lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
             if self.training and self.cfg.prior_dropout > 0.0:
                 keep_prob = 1.0 - self.cfg.prior_dropout
                 drop_mask = (
@@ -609,3 +910,138 @@ class EPBitNetModel(nn.Module):
                 self._last_neural_logits = neural_logits
 
         return logits, stats
+
+    # -----------------------------------------------------------------------
+    # V4: True O(1) Streaming Autoregressive Inference (supports MoD skip & KV-Cache)
+    # -----------------------------------------------------------------------
+
+    @torch.no_grad()
+    def init_inference_state(
+        self,
+        batch_size: int,
+        device: torch.device,
+        dtype: torch.dtype,
+        prior=None,
+    ) -> dict:
+        assert not self.is_hierarchical, "forward_step supports flat & Entropy-MoD models (V2-V4)."
+        return {
+            "prior_state": prior.init_step_state(batch_size, device) if (self.needs_prior() and prior is not None) else None,
+            "block_states": [blk.init_state(batch_size, device, dtype) for blk in self.blocks],
+            "step_idx": 0,
+            "last_active_t": torch.zeros((batch_size,), dtype=torch.int64, device=device),
+            "active_count": 0,
+        }
+
+    @torch.no_grad()
+    def forward_step(
+        self,
+        x_t: torch.Tensor,  # (B,) int64
+        state: dict,
+        prior=None,
+    ) -> Tuple[torch.Tensor, dict]:
+        """Process ONE byte in O(1) state memory (Linear-SSM) or O(N) KV-cache (Transformer).
+
+        For Causal Entropy-MoD with B=1, predictable low-entropy bytes literally skip
+        middle layers 1..L-2 completely (0 FLOPs executed in deep core).
+        Returns logits (B, 256) and updated state.
+        """
+        B = x_t.size(0)
+        device = x_t.device
+        step_idx = int(state["step_idx"])
+
+        log_p_next: Optional[torch.Tensor] = None
+        e_feat: Optional[torch.Tensor] = None
+        if self.needs_prior():
+            assert prior is not None
+            log_p_next, _, _, e_feat = prior.step(x_t, state["prior_state"])
+
+        h = self.byte_emb(x_t)
+        if self.ent_in_proj is not None and e_feat is not None:
+            h = h + self.ent_in_proj(e_feat.to(h.dtype))
+
+        film_e = e_feat if self.cfg.use_entropy_film else None
+
+        if self.cfg.use_entropy_mod:
+            # Dense Layer 0
+            h, state["block_states"][0] = self.blocks[0].step(h, state["block_states"][0], e_feat_t=film_e)
+
+            # Strictly causal routing decision
+            if step_idx == 0:
+                active = torch.ones((B,), dtype=torch.bool, device=device)
+            elif self.cfg.mod_routing_mode == "random":
+                hashed = ((step_idx * 2654435761) ^ (step_idx >> 16)) & 0xFFFF
+                is_act = (float(hashed) / 65536.0) < self.cfg.random_mod_rate
+                active = torch.full((B,), is_act, dtype=torch.bool, device=device)
+            else:
+                assert e_feat is not None
+                difficulty = 0.5 * e_feat[:, 0] + 0.5 * e_feat[:, 1]
+                active = difficulty > self.cfg.mod_threshold
+
+            if B == 1:
+                if bool(active[0].item()):
+                    state["active_count"] += 1
+                    dt_val = 1.0 if step_idx == 0 else float(step_idx - int(state["last_active_t"][0].item()))
+                    state["last_active_t"][0] = step_idx
+                    dt_tensor = torch.tensor([dt_val], device=device, dtype=torch.float32) if self.cfg.use_mod_delta_t else None
+                    if self.cfg.use_mod_delta_t:
+                        e_mid = torch.cat([e_feat, torch.log(dt_tensor).unsqueeze(-1)], dim=-1)
+                    else:
+                        e_mid = e_feat
+
+                    z = h
+                    for i in range(1, len(self.blocks) - 1):
+                        z, state["block_states"][i] = self.blocks[i].step(
+                            z,
+                            state["block_states"][i],
+                            e_feat_t=e_mid if self.cfg.use_entropy_film else None,
+                            delta_t=dt_tensor,
+                        )
+                    gate_in = torch.cat([z, e_mid.to(z.dtype)], dim=-1)
+                    r_w = 2.0 * torch.sigmoid(self.mod_gate(gate_in))
+                    h = h + (z - h) * r_w
+            else:
+                # General B > 1 masked state update
+                if active.any():
+                    state["active_count"] += int(active.sum().item())
+                    dt_all = torch.ones((B,), device=device, dtype=torch.float32)
+                    if step_idx > 0:
+                        dt_all = (step_idx - state["last_active_t"]).float().clamp(min=1.0)
+                    dt_tensor = dt_all if self.cfg.use_mod_delta_t else None
+                    e_mid = (
+                        torch.cat([e_feat, torch.log(dt_all).unsqueeze(-1)], dim=-1)
+                        if self.cfg.use_mod_delta_t
+                        else e_feat
+                    )
+                    act_f = active.unsqueeze(-1).to(h.dtype)
+                    z = h
+                    for i in range(1, len(self.blocks) - 1):
+                        old_buf = state["block_states"][i]["conv_buf"].clone()
+                        old_S = state["block_states"][i]["S"].clone()
+                        z, new_st = self.blocks[i].step(
+                            z,
+                            state["block_states"][i],
+                            e_feat_t=e_mid if self.cfg.use_entropy_film else None,
+                            delta_t=dt_tensor,
+                        )
+                        state["block_states"][i]["conv_buf"] = torch.where(active[:, None, None], new_st["conv_buf"], old_buf)
+                        state["block_states"][i]["S"] = torch.where(active[:, None, None, None], new_st["S"], old_S)
+                    gate_in = torch.cat([z, e_mid.to(z.dtype)], dim=-1)
+                    r_w = 2.0 * torch.sigmoid(self.mod_gate(gate_in))
+                    h = h + (z - h) * r_w * act_f
+                    state["last_active_t"] = torch.where(active, torch.full_like(state["last_active_t"], step_idx), state["last_active_t"])
+
+            # Dense Layer L-1
+            h, state["block_states"][-1] = self.blocks[-1].step(h, state["block_states"][-1], e_feat_t=film_e)
+        else:
+            for i, blk in enumerate(self.blocks):
+                h, state["block_states"][i] = blk.step(h, state["block_states"][i], e_feat_t=film_e)
+
+        h = self.final_norm(h)
+        logits = self.lm_head(h)
+        if self.prior_gate is not None and log_p_next is not None and e_feat is not None:
+            gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+            lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
+            logits = logits + lam * log_p_next.to(logits.dtype)
+
+        state["step_idx"] = step_idx + 1
+        return logits, state

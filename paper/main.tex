@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[margin=0.95in]{geometry}
+\usepackage[margin=0.92in]{geometry}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{booktabs}
 \usepackage{multirow}
@@ -18,14 +18,14 @@
     urlcolor=blue!60!black
 }
 
-\title{\textbf{EP-BitNet: Entropy-Modulated 1.58-Bit Linear State-Space Byte Language Models with Anti-Shadowing Statistical Priors}}
+\title{\textbf{EP-BitNet v4: Compact Entropy-Modulated 1.58-Bit Byte Language Models with Universal Anti-Shadowing Statistical Priors}}
 
 \author{
     \textbf{Minghao Yin} \\
     School of Information and Communication Engineering \\
     University of Electronic Science and Technology of China (UESTC) \\
     \texttt{2026010905028@std.uestc.edu.cn} \\
-    {\small Technical Report \quad $\cdot$ \quad Code: \href{https://github.com/sillf3/ep-bitnet}{\texttt{https://github.com/sillf3/ep-bitnet}}}
+    {\small Technical Report (v4) \quad $\cdot$ \quad Code \& Logs: \href{https://github.com/sillf3/ep-bitnet}{\texttt{https://github.com/sillf3/ep-bitnet}}}
 }
 \date{December 2026}
 
@@ -33,117 +33,114 @@
 \maketitle
 
 \begin{abstract}
-Standard Transformer language models face three intertwined efficiency bottlenecks in resource-constrained and communication-centric deployments: quadratic $O(N^2)$ attention with linearly growing KV-cache memory, uniform compute allocation across low- and high-information tokens, and memory-bandwidth-bound 16-bit floating-point weights paired with large subword vocabularies. In this technical report, we introduce \textbf{EP-BitNet}, a tokenizer-free, constant-memory ($O(1)$ inference state) byte-level sequence architecture that deeply integrates a zero-FLOP information-theoretic statistical source model with a 1.58-bit ternary Gated Linear State-Space backbone. Rather than feeding high-entropy compressed bitstreams into a neural network (which destroys semantic smoothness via bit-shift avalanche effects), EP-BitNet extracts strictly causal byte-level surprise $S_t$, predictive entropy $H_{t+1}$, and prior log-probabilities $\ell_{\text{stat}}$ from a 2-fold Out-of-Fold (OOF) Witten-Bell $0\text{--}4$-gram prior. These signals simultaneously drive: (i) \textbf{Causal Entropy-MoD}, a strictly causal depth-bypass mechanism routing high-entropy bytes through deep layers while bypassing intermediate layers on predictable bytes; (ii) per-layer \textbf{EntropyFiLM} affine and recurrent-gate modulation; and (iii) an \textbf{Anti-Shadowing Prior Residual} head. Through systematic three-generation ablations (16 variants verified with exact zero future-gradient unit tests) on the standard 90\,MB \texttt{enwik8} benchmark (5\,MB validation / 5\,MB test), we uncover and resolve a subtle training pathology—\emph{Prior Gradient Shadowing}—where naive additive prior fusion causes strong neural backbones to over-rely on early statistical crutches. Combining 2-fold OOF priors with 50\% Prior-Dropout and an auxiliary pure-neural cross-entropy loss eliminates gradient shadowing: our full-precision \texttt{V3E} linear state-space model achieves \textbf{1.4278 Test BPB} (\textbf{1.4358 Val BPB}), outperforming both a parameter-matched RoPE Transformer (\textbf{1.4321} / \textbf{1.4531}) and pure Linear-SSM (\textbf{1.4500} / \textbf{1.4521}) while maintaining $O(1)$ inference memory. Our ultra-lightweight 1.58-bit \texttt{V3C} variant packs into just \textbf{3.03\,MB} ($7.2\times$ smaller than Transformer) at \textbf{69.1\%} active compute, reaching \textbf{1.5158 Test BPB} (improving by $-0.2106$ BPB over our V1 hard-chunking baseline) and demonstrating positive scaling at 28\,M parameters (\textbf{6.53\,MB}, \textbf{1.4466 Test BPB}). Coupled with a 32-bit exact integer arithmetic coder, our 3.03\,MB model losslessly compresses a 1\,KB \texttt{enwik8} test packet to \textbf{162 bytes (1.2656 BPB)}—$3.8\times\text{--}4.3\times$ smaller than \texttt{gzip} (620\,B), \texttt{lzma} (672\,B), and \texttt{bzip2} (699\,B) with bit-exact reconstruction.
+Byte-level sequence models eliminate subword tokenizers and directly connect language modeling to lossless source compression, yet standard Transformers suffer from linearly growing $O(N)$ KV-cache memory, uniform compute over predictable boilerplate bytes, and heavy 16-bit weights. In this technical report, we present \textbf{EP-BitNet v4}, a tokenizer-free byte-level architecture combining a compact, zero-FLOP \emph{Order-1-backed sparse statistical prior} (\textbf{1.41\,MB} deployed) with a \emph{1.58-bit ternary Gated Linear State-Space (SSM)} backbone ($O(1)$ inference state) and \emph{Anti-Shadowing Prior Fusion}. Rather than feeding high-entropy compressed bitstreams into neural networks (which destroys semantic smoothness via bit-shift avalanche effects), EP-BitNet extracts strictly causal surprise $S_t$, predictive entropy $H_{t+1}$, and prior log-probabilities $\ell_{\text{stat}}$ from a 2-fold Out-of-Fold (OOF) Witten-Bell $0\text{--}4$-gram table compressed \textbf{$41\times$} ($57.73 \to 1.41$\,MB) via Order-1-backed Top-12 quantization with exact probability normalization. Through systematic four-generation controlled experiments on full 90\,MB \texttt{enwik8} (complete 5\,MB validation / 5\,MB test splits, automated zero future-gradient unit tests, and 3-seed significance), we establish five findings:
+(1) \textbf{Universal Anti-Shadowing Fusion:} Naive additive prior fusion suffers \emph{Prior Gradient Shadowing} (gate $\lambda \to 0.96$, degrading below prior-free baselines by $+0.016$\,BPB); resolving shadowing with 2-fold OOF priors, low initial gate bias, Prior-Dropout, and Auxiliary Pure-Neural Loss unlocks backbone-agnostic gains—improving a standard RoPE Transformer by \textbf{$-0.1000$\,Test BPB} across 3 seeds at 5\,M ($1.7594 \to 1.6594$) and \textbf{$-0.0502$\,BPB} at 12\,M ($1.5924 \to 1.5422$), while improving Linear-SSM by \textbf{$-0.0215$\,BPB} ($7\times$ above seed noise $\pm 0.0031$).
+(2) \textbf{Compact Total Deployment Footprint:} Eliminating redundant RMSNorm inside \texttt{BitLinear} cuts training VRAM by \textbf{$-58.9\%$} ($7{,}967 \to 3{,}277$\,MB) and yields a 12\,M 1.58-bit model whose \emph{total deployed size including the entire prior table} is just \textbf{4.41\,MB} ($3.00$\,MB neural $+$ $1.41$\,MB prior; $5.0\times$ smaller than Transformer).
+(3) \textbf{Controlled Routing Trade-offs:} Strictly causal \emph{Entropy-MoD} beats matched-compute \emph{Random-MoD} by \textbf{$-0.0541$\,Test BPB} ($1.7402$ vs.\ $1.7943$ at 65.0\% compute), though we candidly find that under short training budgets at 5\,M--12\,M scale, an Iso-FLOP 4-layer dense model ($1.6365$) still outperforms 6-layer conditional skipping ($1.6528$).
+(4) \textbf{True $O(1)$ Long-Context Streaming:} Our verified \texttt{forward\_step} kernel holds inference state constant at \textbf{0.576\,MB} up to $L=16{,}384$ bytes—\textbf{$250\times$ smaller} than Transformer's 144.0\,MB KV-cache—with Entropy-MoD cutting streaming latency by 26\%.
+(5) \textbf{Fair Multi-Packet Lossless Compression:} Across 20 uniformly spaced 1\,KB test packets and an 8\,KB contiguous test block (100\% bit-exact verified), our \textbf{4.41\,MB} total-size model averages \textbf{228.1\,B (1.7824 $\pm$ 0.4310\,BPB)}—beating \texttt{zstd -19} equipped with a 1.4\,MB dictionary trained on the identical 90\,MB corpus (\textbf{332.2\,B}, 2.5957\,BPB) by \textbf{31.3\%}, pure 1.41\,MB prior coding (\textbf{323.5\,B}, 2.5277\,BPB) by \textbf{29.5\%}, and cold-start \texttt{gzip}/\texttt{bzip2}/\texttt{lzma} by $2.1\times\text{--}2.5\times$.
 \end{abstract}
 
 \section{Introduction}
-Information theory establishes a fundamental duality between lossless source compression and probabilistic sequence modeling: minimizing expected code length in bits per byte (BPB) is mathematically equivalent to minimizing cross-entropy under the true conditional distribution $P(x_t \mid x_{<t})$. Yet modern Transformer language models~\cite{vaswani2017attention} remain structurally misaligned with this principle in edge, embedded, and low-bandwidth communication settings:
-\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Memory \& Sequence Scaling:} Softmax self-attention scales quadratically with sequence length and requires storing an ever-growing KV cache during autoregressive inference.
-    \item \textbf{Uniform Compute Waste:} Predictable boilerplate bytes (e.g., XML tags, fixed morpheme suffixes, whitespace) consume identical FLOPs to unpredictable semantic boundaries.
-    \item \textbf{Weight Footprint \& Tokenizer Overhead:} Subword vocabularies (32k--150k tokens) consume 30\%--50\% of parameters in small models and fragment unfamiliar scripts or raw binary streams, while 16-bit floating-point weights require costly multipliers and high memory bandwidth.
-\end{enumerate}
+Shannon's source coding theorem establishes an exact duality between probabilistic sequence modeling and lossless compression: minimizing expected Bits Per Byte (BPB) is equivalent to minimizing cross-entropy under $P(x_t \mid x_{<t})$. Yet standard Transformer language models~\cite{vaswani2017attention} remain poorly aligned with resource-constrained edge and communication scenarios due to three intertwined bottlenecks: (i) $O(N^2)$ attention and linearly growing $O(N)$ KV-cache memory, (ii) uniform compute over highly predictable boilerplate bytes (e.g., XML markup, fixed suffixes, whitespace), and (iii) memory-heavy 16-bit floating-point weights paired with large subword tokenizers.
 
-A tempting shortcut is to pre-compress text with an entropy coder (e.g., Huffman or arithmetic coding) and feed fixed-length compressed bit chunks directly into a neural network. However, optimal entropy coding removes statistical redundancy until the bitstream approaches i.i.d.\ uniform white noise; minor prefix edits induce catastrophic bit-shift avalanche effects, destroying the local smoothness required for gradient-based representation learning.
+A tempting shortcut is to pre-compress text with an entropy coder and feed fixed-width bitstreams directly into a neural network. However, optimal entropy coding removes redundancy until the bitstream approaches i.i.d.\ uniform white noise; minor prefix edits induce catastrophic bit-shift avalanche effects that destroy the local semantic smoothness required for gradient-based learning.
 
-In this work, we instead bring \emph{information-theoretic entropy signals} directly inside a tokenizer-free byte-level neural architecture—\textbf{EP-BitNet}—while preserving smooth learned representations. Our main contributions are fourfold:
-\begin{itemize}[leftmargin=1.5em, itemsep=3pt]
-    \item \textbf{Anti-Shadowing Statistical Prior Fusion:} We identify \emph{Prior Gradient Shadowing}—an empirical phenomenon wherein directly adding a strong statistical prior to output logits during end-to-end training starves neural backbone gradients early (gate $\lambda \to 0.89$), causing strong neural models to underperform prior-free baselines at convergence. We resolve this via \emph{2-Fold Out-of-Fold (OOF) priors}, \emph{50\% Prior-Dropout}, and an \emph{Auxiliary Pure-Neural Loss}, enabling an $O(1)$-memory linear state-space model (\texttt{V3E}) to surpass a parameter-matched RoPE Transformer on full 90\,MB \texttt{enwik8} (\textbf{1.4278} vs.\ \textbf{1.4321} Test BPB).
-    \item \textbf{Strictly Causal Entropy-MoD:} Unlike sequence-wide \texttt{top-k} Mixture-of-Depths~\cite{raposo2024mod} (which is non-causal during training) and hard byte chunking (which we empirically show suffers a $+0.16$\,BPB cross-chunk causal delay), our \emph{Causal Entropy-MoD} uses zero-FLOP statistical surprise $S_t$ and predictive entropy $H_{t+1}$ for strictly causal per-byte depth skipping—cutting \textbf{30.9\%} active compute and increasing L4 inference throughput by \textbf{+29.3\%} with exact zero future leakage.
-    \item \textbf{Per-Layer EntropyFiLM \& Gate Modulation:} Rather than restricting statistical priors to post-hoc output interpolation, we inject normalized causal entropy features into every backbone layer via zero-initialized FiLM modulation and recurrent decay/write-gate biases.
-    \item \textbf{Ultra-Lightweight 1.58-Bit Byte Architecture \& Exact Lossless Compression:} Unifying BitNet b1.58 ternary weights~\cite{ma2024bitnet}, chunkwise parallel Gated Linear Recurrence, Causal Entropy-MoD, and anti-shadowing priors yields a \textbf{3.03\,MB} model ($7.2\times$ weight compression) achieving \textbf{1.5158 Test BPB} on 90\,MB \texttt{enwik8}, positive scaling at 28\,M parameters (\textbf{6.53\,MB}, \textbf{1.4466 Test BPB}), and \textbf{162-byte} bit-exact lossless compression of a 1\,KB test packet ($3.8\times\text{--}4.3\times$ better than \texttt{gzip}/\texttt{lzma}/\texttt{bzip2}).
+Instead, \textbf{EP-BitNet} brings \emph{information-theoretic entropy signals} directly inside a tokenizer-free 256-byte neural architecture while preserving smooth representations. Building on our V1--V3 prototypes (horizontal byte patching $\to$ vertical Causal Entropy-MoD $\to$ Anti-Shadowing Prior Fusion), \textbf{EP-BitNet v4} systematically resolves four critical deployment and evaluation gaps:
+\begin{itemize}[leftmargin=1.5em, itemsep=2.5pt]
+    \item \textbf{$41\times$ Prior Compression via Order-1-Backed Sparse Top-$K$ Quantization:} Rather than shipping a 57.7\,MB dense FP16 $N$-gram table alongside a 3\,MB neural network, we compress the 0--4-gram prior to \textbf{1.41\,MB} by quantizing Order 0--1 densely in 65\,KB and representing Order 2--4 via Top-12 \texttt{uint8} overrides backed by exact normalized Order-1 bigram tails—yielding a genuine \textbf{4.41\,MB total deployed size} at 12\,M parameters.
+    \item \textbf{Universal Anti-Shadowing Fusion \& Single-Factor Dissection:} We prove across 3 seeds that Anti-Shadowing Prior Fusion improves \emph{both} RoPE Transformers ($-0.1000$\,BPB at 5\,M, $-0.0502$\,BPB at 12\,M) and Linear-SSMs ($-0.0215$\,BPB at 5\,M), and isolate each mechanism (\texttt{NaiveCrutch}, \texttt{NoInitBias}, \texttt{NoPriorDrop}, \texttt{NoAuxLoss}, and \texttt{FiLMOnly}).
+    \item \textbf{Single-RMSNorm \texttt{BitLinear} \& Honest Routing Controls:} Removing redundant internal \texttt{RMSNorm} after block-level \texttt{EntropyFiLM} cuts training peak VRAM by \textbf{$-58.9\%$}. We further benchmark Causal Entropy-MoD against matched-compute \emph{Random-MoD}, an \emph{Iso-FLOP 4-layer dense model}, and continuous-time $\Delta t$ decay, reporting both positive gains and candid scale boundaries.
+    \item \textbf{True $O(1)$ Streaming Inference \& Fair Pre-Shared Dictionary Compression:} We implement exact step-by-step \texttt{forward\_step} inference (matching parallel \texttt{forward} within $3.8 \times 10^{-6}$), measure memory/latency up to $L=16{,}384$ bytes ($250\times$ smaller state than Transformer KV-cache), and run bit-exact 32-bit arithmetic coding across 20 uniformly spaced 1\,KB packets and an 8\,KB stream against \texttt{zstd -19} with 90\,MB-trained pre-shared dictionaries and pure-prior coding.
 \end{itemize}
 
 \section{Related Work}
-\paragraph{Linear-Time Sequence Models.} State-space models and linear attention architectures—including Mamba~\cite{gu2023mamba}, Mamba-2~\cite{dao2024mamba2}, Gated Linear Attention (GLA)~\cite{yang2024gla}, and RWKV~\cite{peng2023rwkv}—achieve $O(N)$ training and $O(1)$ inference memory via recurrent state compression, though finite state capacity often leaves a narrow recall gap behind $O(N^2)$ Transformers on associative retrieval benchmarks.
-\paragraph{Extreme Low-Bit Quantization.} BitNet b1.58~\cite{ma2024bitnet} constrains linear projection weights to ternary values $\{-1, 0, +1\}$ via Straight-Through Estimation (STE) with per-token INT8 activations, replacing floating-point multiplications with additions while slashing model memory footprint by $\sim 8\times$.
-\paragraph{Adaptive Compute \& Byte-Level Modeling.} Byte-level transformers eliminate tokenizer dependencies. Byte Latent Transformer (BLT)~\cite{pagnoni2024blt} and H-Net~\cite{hwang2025hnet} dynamically patch bytes horizontally by entropy, whereas Mixture-of-Depths (MoD)~\cite{raposo2024mod} skips intermediate layers vertically via sequence-wide \texttt{top-k} routing (requiring an auxiliary causal predictor at inference). Our Causal Entropy-MoD achieves vertically adaptive depth with 100\% train-test causality directly from an external source prior.
-\paragraph{Statistical Priors \& Neural Compression.} Combining non-parametric context counts with neural models has a rich history spanning kNN-LM~\cite{khandelwal2020knnlm}, Infini-gram~\cite{liu2024infinigram}, and neural lossless compressors such as NNCP~\cite{bellard2021nncp} and LLMZip~\cite{valmeekam2023llmzip}. While prior work mostly applies post-hoc probability interpolation, we study the end-to-end joint training dynamics and solve gradient shadowing between statistical priors and deep neural backbones.
+\paragraph{Linear-Time Sequence Models.} Mamba~\cite{gu2023mamba}, Mamba-2~\cite{dao2024mamba2}, Gated Linear Attention (GLA)~\cite{yang2024gla}, and RWKV~\cite{peng2023rwkv} replace $O(N^2)$ attention with $O(1)$-state recurrences. While efficient at long context, finite recurrent states lag Transformers on sharp local recall unless augmented with strong local bias or external memory.
+\paragraph{Extreme Low-Bit Quantization.} BitNet b1.58~\cite{ma2024bitnet} quantizes weights to ternary $\{-1,0,+1\}$ via Straight-Through Estimation (STE) and activations to per-token INT8, reducing weight memory by $\sim 7\text{--}8\times$ and replacing multiplications with additions in dedicated kernels.
+\paragraph{Byte-Level Modeling \& Adaptive Compute.} Byte Latent Transformer (BLT)~\cite{pagnoni2024blt} and H-Net~\cite{hwang2025hnet} patch bytes horizontally by entropy, whereas Mixture-of-Depths (MoD)~\cite{raposo2024mod} skips layers vertically using sequence-wide \texttt{top-k} routing (non-causal during training). Our Causal Entropy-MoD routes vertically with 100\% train-test causality from an external source prior.
+\paragraph{Statistical Priors \& Neural Compression.} Non-parametric count models such as PPM/Witten-Bell~\cite{cleary1984ppm}, kNN-LM~\cite{khandelwal2020knnlm}, Infini-gram~\cite{liu2024infinigram}, NNCP~\cite{bellard2021nncp}, and LLMZip~\cite{valmeekam2023llmzip} bridge statistical modeling and neural coding. Unlike post-hoc interpolation, we study end-to-end joint co-training dynamics, solve \emph{Prior Gradient Shadowing}, and compress the statistical table $41\times$ for genuine low-footprint deployment.
 
-\section{Methodology: The EP-BitNet v3 Architecture}
-Given a raw byte sequence $x_{1:T} \in \{0,\dots,255\}^T$ (vocabulary size $V=256$), our objective is to model $P(x_{t+1} \mid x_{\le t})$ strictly causally while minimizing packed weight size, inference state memory, and active FLOPs.
+\section{Methodology: The EP-BitNet v4 Architecture}
+Given raw bytes $x_{1:T} \in \{0,\dots,255\}^T$ ($V=256$), we causally model $P(x_{t+1} \mid x_{\le t})$ while minimizing \emph{total} deployed size (neural weights $+$ statistical prior), inference state memory, and active FLOPs.
 
-\subsection{Zero-FLOP 2-Fold OOF Statistical Prior}
-We construct a GPU-resident $0\text{--}4$-order Witten-Bell recursively smoothed byte $N$-gram table~\cite{cleary1984ppm}. At order $n \in \{1,\dots,4\}$ with context $c_n = (x_{t-n+1},\dots,x_t)$, raw next-byte counts $C_n(v \mid c_n)$, total count $N_n(c_n) = \sum_v C_n(v \mid c_n)$, and unique continuations $U_n(c_n) = |\{v : C_n(v \mid c_n) > 0\}|$:
+\subsection{Order-1-Backed Ultra-Compact 2-Fold OOF Statistical Prior (1.41\,MB)}
+We fit a $0\text{--}4$-order Witten-Bell recursively smoothed byte $N$-gram model~\cite{cleary1984ppm}:
 \begin{equation}
-    P_n(v \mid c_n) = \lambda_n(c_n)\,\frac{C_n(v \mid c_n)}{N_n(c_n)} + \bigl(1 - \lambda_n(c_n)\bigr)\,P_{n-1}(v \mid c_{n-1}), \qquad \lambda_n(c_n) = \frac{N_n(c_n)}{N_n(c_n) + U_n(c_n)},
+    P_n(v \mid c_n) = \lambda_n(c_n)\,\frac{C_n(v \mid c_n)}{N_n(c_n)} + \bigl(1 - \lambda_n(c_n)\bigr)\,P_{n-1}(v \mid c_{n-1}), \qquad \lambda_n(c_n) = \frac{N_n(c_n)}{N_n(c_n) + U_n(c_n)}.
 \end{equation}
-with Laplace-smoothed unigram $P_0(v)$. By precomputing the recursive backoff into a single packed lookup table (40--60\,MB FP16 on GPU, zero matrix multiplications), a single longest-match lookup per byte position yields three strictly causal quantities depending exclusively on $x_{\le t}$:
-\begin{equation}
-    \ell_{\text{stat}, t} = \log P_{\text{stat}}(\cdot \mid x_{\le t}) \in \mathbb{R}^{256}, \quad
-    H_{t+1} = -\sum_{v=0}^{255} P_{\text{stat}}(v \mid x_{\le t}) \log_2 P_{\text{stat}}(v \mid x_{\le t}), \quad
-    S_t = -\log_2 P_{\text{stat}}(x_t \mid x_{<t}).
-\end{equation}
-We form a compact 3D causal entropy feature vector $e_t = [S_{\text{norm}, t},\; H_{\text{norm}, t},\; S_{\text{norm}, t} - S_{\text{norm}, t-1}] \in \mathbb{R}^3$ normalized by training-set prior statistics.
-
-\paragraph{Preventing Prior Overfitting via 2-Fold OOF Estimation.} Fitting the $N$-gram table on the same split used to train the neural network causes artificial overconfidence on training batches, leading to severe validation mismatch. Instead, we partition the training split into two disjoint halves $D_A, D_B$: batches sampled from $D_A$ query $P_{\text{stat}}^{(B)}$ (fitted strictly on $D_B$), and vice versa; validation/test splits query $P_{\text{stat}}^{(\text{full})}$ (fitted on $D_A \cup D_B$). This guarantees identical train/test calibration with zero target leakage and strictly equal total training data relative to prior-free baselines.
-
-\subsection{Strictly Causal Entropy-Bypass Mixture-of-Depths (Causal Entropy-MoD)}
-In our V1 prototype (\texttt{F0\_EPBitNet}), we explored horizontal dynamic byte patching where low-surprise bytes are pooled into patches of up to 8 bytes. To maintain causality, however, byte $t$ inside active patch $m$ may only read the backbone output $o_{m-1}$ of the \emph{previously completed} patch—inducing a cross-chunk causal latency that cost $\approx 0.16$\,BPB empirically (Section~\ref{sec:results}).
-
-To eliminate cross-chunk latency while still scaling compute with information content, EP-BitNet v3 adopts a \emph{vertical} strictly causal bypass across its $L$-layer backbone:
+In our V3 prototype, storing $114{,}945$ rows as dense $(R, 256)$ FP16 log-probabilities required \textbf{57.73\,MB}—dwarfing the 3\,MB quantized neural network. In \textbf{EP-BitNet v4}, we observe that high-order byte contexts concentrate $>90\%$ of probability mass in their Top-$K$ continuations, while the remaining tail closely tracks the Order-1 bigram distribution $P_1(\cdot \mid x_t)$:
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Dense Entry \& Exit:} Layers $0$ and $L-1$ process 100\% of bytes so every byte receives full initial mixing and final integration.
-    \item \textbf{Strictly Causal Routing:} After Layer $0$, each byte computes a purely causal difficulty score $d_t = \frac{1}{2}(S_{\text{norm}, t} + H_{\text{norm}, t})$ (depending only on $x_{\le t}$). Byte $t$ enters the deep core (Layers $1,\dots,L-2$) iff $d_t > \tau$ (with $\tau=0$ as a clean hyperparameter-free zero-mean threshold and $t=0$ always active).
-    \item \textbf{Zero-Waste Packing \& Masked FFN:} Active bytes are packed via vectorized \texttt{cumsum} + \texttt{scatter\_add} into a compact subsequence $X_{\text{sub}} \in \mathbb{R}^{B \times M_{\text{act}} \times D}$ and processed through Layers $1,\dots,L-2$ (with SwiGLU FFN executed strictly on non-padded active slots via \texttt{valid\_mask}). The accumulated deep residual is modulated by a differentiable routing gate $r_w = 2\sigma(\text{MLP}([Z_{\text{sub}}, E_{\text{sub}}]))$ and scattered back to active positions; inactive low-entropy bytes follow a pure identity skip ($x_t \leftarrow x_t$).
+    \item \textbf{Dense Order 0--1 Base (65\,KB):} Rows $0\text{--}256$ are quantized densely in \texttt{uint8} ($\ell \in [-16, 0]$, step $0.0625$) and log-softmax normalized on lookup.
+    \item \textbf{Order-1-Backed Sparse Top-$K$ for Order 2--4:} Each high-order row $r$ (with trailing byte $b=x_t$) stores only its Top-$K$ ($K=12$) byte IDs (\texttt{uint8}), quantized log-probs (\texttt{uint8}), a single FP16 scalar $\tau_r$, and exact FP16 entropy $H_r$. For every non-top-$K$ byte $v$, we back off to the exact normalized Order-1 distribution:
+    \begin{equation}
+        \hat{P}_r(v) = \begin{cases}
+            \exp(\hat{\ell}_{r, j}), & v = \text{id}_{r, j} \in \text{Top-}K(r), \\
+            \exp(\tau_r)\,\hat{P}_1(v \mid b), & v \notin \text{Top-}K(r),
+        \end{cases}
+        \qquad
+        \exp(\tau_r) = \frac{1 - \sum_{j=1}^{K}\exp(\hat{\ell}_{r, j})}{1 - \sum_{j=1}^{K}\hat{P}_1(\text{id}_{r, j} \mid b)}.
+    \end{equation}
+    By construction, $\sum_{v=0}^{255} \hat{P}_r(v) \equiv 1$ (measured max error $10^{-4}$), and replacing a flat uniform tail with Order-1 backoff improves standalone prior BPB by $-0.1324$\,BPB at \textbf{zero extra bytes}.
+    \item \textbf{Compact Indexing:} \texttt{map2} uses \texttt{int16} (128\,KB), \texttt{keys3} uses \texttt{int32}, and \texttt{keys4} uses order-preserving shifted \texttt{int32} ($u_{32}-2^{31}$), eliminating separate row-index arrays. With $K_2=8192, K_3=K_4=16384, K=12$ ($41{,}217$ rows), the entire prior packs into \textbf{1.41\,MB} (\textbf{$41\times$ smaller} than V3).
 \end{itemize}
-Because $d_t$ and all preceding active positions depend solely on $x_{\le t}$, Causal Entropy-MoD is 100\% identical between training and inference with zero future leakage.
+\paragraph{Strictly OOF Construction \& Calibration.} We split the 90\,MB training corpus into disjoint halves $D_A, D_B$: batches from $D_A$ query $P^{(B)}$ fitted strictly on $D_B$, and vice versa; validation/test splits query $P^{(\text{full})}$. Unlike V3's in-sample first-200\,KB calibration, V4 calibrates $(S_t, H_{t+1})$ mean and variance strictly \emph{out-of-fold} across 20 uniformly spaced 20\,KB windows (400\,KB total) spanning both folds, eliminating in-sample surprise underestimation and topic bias.
 
-\subsection{1.58-Bit Chunkwise Gated Linear Recurrence with EntropyFiLM}
-Each backbone block replaces $O(N^2)$ attention with a multi-head Gated Linear State-Space mixer paired with SwiGLU FFN and per-layer entropy modulation:
-\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Per-Layer EntropyFiLM:} After RMSNorm, zero-initialized affine parameters modulate hidden states: $\tilde{h}_t = (1 + \gamma^{(l)}(e_t)) \odot \text{RMSNorm}(h_t) + \beta^{(l)}(e_t)$.
-    \item \textbf{Entropy-Gated Linear Recurrence:} Following a causal depthwise 1D convolution ($k=4$), L2-normalized queries/keys $q_t, k_t \in \mathbb{R}^{d_k}$ and values $v_t \in \mathbb{R}^{d_v}$ drive a multi-scale state matrix $S_t \in \mathbb{R}^{d_k \times d_v}$ per head:
-    \begin{equation}
-        S_t = \alpha_t S_{t-1} + (\beta_t k_t)\,v_t^\top, \qquad y_t = \text{RMSNorm}(q_t^\top S_t) \odot g_{\text{out}, t},
-    \end{equation}
-    where $\log \alpha_t = -\operatorname{softplus}(w_\alpha^\top h_t + b_\alpha + u_\alpha^\top e_t) \le 0$ and $\beta_t = \sigma(w_\beta^\top h_t + u_\beta^\top e_t) \in (0,1)$ are directly biased by causal entropy features $e_t$. Inference requires strictly $O(1)$ constant state memory ($H \cdot d_k \cdot d_v$); training uses an exact chunkwise parallel matrix formulation (chunk size $C=64$) verified to match step-by-step recurrence within $1.91 \times 10^{-5}$.
-    \item \textbf{1.58-Bit BitLinear Layers:} All backbone linear projections use memory-efficient custom STE \texttt{BitLinear} layers quantizing weights to ternary $\{-1,0,+1\}$ via absmean scaling ($\gamma = \text{mean}(|W|)$) and activations to per-token INT8 via absmax scaling; only the tiny 256-entry byte embedding and output head remain BF16.
-\end{enumerate}
+\subsection{Single-Norm 1.58-Bit Linear-SSM Backbone, EntropyFiLM \& True $O(1)$ Streaming}
+Each \texttt{LinearSSMBlock} applies Pre-RMSNorm and zero-initialized \texttt{EntropyFiLM} ($\tilde{h}_t = (1 + \gamma^{(l)}(e_t)) \odot \text{RMSNorm}(h_t) + \beta^{(l)}(e_t)$) before a causal depthwise conv ($k=4$), L2-normalized queries/keys, and multi-head Gated Linear Recurrence:
+\begin{equation}
+    S_t = \alpha_t S_{t-1} + (\beta_t k_t)\,v_t^\top, \qquad y_t = \text{RMSNorm}(q_t^\top S_t) \odot g_{\text{out}, t},
+\end{equation}
+with entropy-biased decay $\log\alpha_t \le 0$ and write gate $\beta_t \in (0,1)$. Training uses exact chunkwise parallel matmuls ($C=64$); inference uses our exact \texttt{forward\_step} kernel maintaining fixed-size state $(B, D, 3)$ conv buffers and $(B, H, d_k, d_v)$ float32 matrices—strictly $O(1)$ memory for arbitrary sequence lengths.
 
-\subsection{Diagnosing and Solving Prior Gradient Shadowing}
-Combining neural output logits $\ell_{\text{neural}, t} = W_{\text{head}}\,\text{RMSNorm}(h_t)$ directly with $\ell_{\text{stat}, t}$ via $\ell_{\text{fused}, t} = \ell_{\text{neural}, t} + \lambda_t \ell_{\text{stat}, t}$ causes a striking training failure on strong backbones (Section~\ref{sec:results}, Fig.~\ref{fig:shadowing}): early in training, the optimizer rapidly pushes $\lambda_t \to 0.89$ because the statistical prior immediately lowers cross-entropy on frequent bytes. Consequently, cross-entropy gradients $p_t - y_t$ reaching the neural backbone shrink by $3\text{--}5\times$, starving neural representation learning so that the fused model is eventually overtaken by a prior-free backbone.
+\paragraph{Eliminating Double-RMSNorm in \texttt{BitLinear} (\texttt{single\_norm}).} In V1--V3, \texttt{BitLinear} applied an internal \texttt{RMSNorm} on every projection by default, immediately re-normalizing the output of \texttt{EntropyFiLM} and adding 48 redundant norms across 6 layers. In V4, projections directly following block \texttt{norm + FiLM} (\texttt{gate\_proj}, \texttt{up\_proj}, \texttt{g\_proj}) and \texttt{out\_norm} (\texttt{o\_proj}) set \texttt{pre\_norm=False}, \texttt{q/k/v\_proj} share a single post-conv \texttt{RMSNorm}, and \texttt{down\_proj} retains \texttt{pre\_norm=True} after SwiGLU gating. This preserves FiLM scaling and slashes 12\,M BitNet training VRAM by \textbf{$-58.9\%$} ($7{,}967 \to 3{,}277$\,MB).
 
-To break this crutch while preserving genuine prior synergy, we introduce three simple fixes:
-\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Low Initial Gate Bias:} Initialize the gate output bias to $-2.0$ ($\lambda_0 \approx 0.18$ instead of $0.75$) so early training is neural-first.
-    \item \textbf{Token-Wise Prior-Dropout ($p=0.5$):} During training, independently zero out $\lambda_t$ with probability $0.5$ (without rescaling, keeping $\lambda_t$ calibrated for inference).
-    \item \textbf{Auxiliary Pure-Neural Loss:} Supervise the unshadowed neural head directly alongside the fused output:
-    \begin{equation}
-        \mathcal{L} = \mathcal{L}_{\text{CE}}\bigl(\ell_{\text{neural}} + \lambda \cdot m_{\text{drop}} \cdot \ell_{\text{stat}},\; y\bigr) + \alpha\,\mathcal{L}_{\text{CE}}(\ell_{\text{neural}},\; y), \qquad \alpha = 0.5.
-    \end{equation}
-\end{enumerate}
+\subsection{Strictly Causal Entropy-MoD and Universal Anti-Shadowing Prior Fusion}
+\paragraph{Causal Entropy-MoD.} Layers $0$ and $L-1$ run densely on 100\% of bytes. Byte $t$ enters middle layers $1,\dots,L-2$ iff its strictly causal score $d_t = \frac{1}{2}(S_{\text{norm}, t} + H_{\text{norm}, t}) > 0$ (with $t=0$ always active). Active bytes are packed via \texttt{cumsum} $+$ \texttt{scatter\_add\_} (with \texttt{valid\_mask} skipping padded SwiGLU slots), modulated by a differentiable routing gate $r_w = 2\sigma(\text{MLP}([Z_{\text{sub}}, E_{\text{sub}}]))$, and scattered back; inactive bytes take a pure identity skip (zero middle-layer FLOPs during streaming \texttt{forward\_step}). We also ablate injecting multiplicative time-gap decay $\log\alpha_k \cdot \Delta t_k$ across skipped bytes.
+
+\paragraph{Anti-Shadowing Prior Fusion.} Naively adding $\lambda_t \ell_{\text{stat}, t}$ to neural logits $\ell_{\text{neural}, t}$ causes $\lambda_t$ to surge to $0.89\text{--}0.96$ early in training, shrinking cross-entropy gradients reaching the neural backbone and degrading final quality below prior-free baselines. We break this crutch via: (i) low initial gate bias $b_0=-2.0$ ($\lambda_0 \approx 0.18$), (ii) token-wise Prior-Dropout ($p=0.5$), and (iii) an Auxiliary Pure-Neural Loss:
+\begin{equation}
+    \mathcal{L} = \mathcal{L}_{\text{CE}}\bigl(\ell_{\text{neural}} + \lambda \cdot m_{\text{drop}} \cdot \ell_{\text{stat}},\; y\bigr) + \alpha\,\mathcal{L}_{\text{CE}}(\ell_{\text{neural}},\; y), \qquad \alpha = 0.5.
+\end{equation}
+Crucially, this formulation is \emph{backbone-agnostic} and applies identically to RoPE Transformers (\texttt{V4\_B0\_Plus\_AntiShadow}) and Linear-SSMs (\texttt{V4\_Flat\_BF16}).
 
 \section{Experimental Setup}
-\paragraph{Dataset \& Evaluation.} We evaluate on the standard \texttt{enwik8} benchmark (100\,MB raw Wikipedia XML bytes): 90\,M training bytes, 5\,M standard validation bytes ($90\text{M}\text{--}95\text{M}$), and 5\,M standard test bytes ($95\text{M}\text{--}100\text{M}$), reporting exact full-split Bits Per Byte ($\text{BPB} = \text{NLL}/\ln 2$). Fine-grained component ablations (\texttt{A1}--\texttt{A4}) are additionally conducted on a 16\,M training subset.
-\paragraph{Parameter-Matched Baselines \& Scales.} All \texttt{base} models are tightly matched at $11.48\text{M}\text{--}11.95\text{M}$ parameters ($d_{\text{model}}=384$, $L=6$, $H=6$); \texttt{large} scaling runs match $26.75\text{M}\text{--}28.11\text{M}$ parameters ($d_{\text{model}}=512$, $L=8$, $H=8$). Our gold baseline \texttt{B0\_Transformer} uses modern Pre-RMSNorm, RoPE, SwiGLU, and FlashAttention SDPA on the identical 256-byte input stream. All 90\,MB main runs train for 3,000 steps (effective batch $64 \times 512 = 32{,}768$ bytes/step, $\approx 98.3$\,M bytes seen) using AdamW with cosine decay on an NVIDIA L4 24\,GB GPU in BF16.
-\paragraph{Automated Verification.} Every variant passes automated GPU unit tests confirming: (i) exact chunkwise-vs-recurrent equivalence (max error $1.91 \times 10^{-5}$), (ii) strict computational-graph causality ($\max |\partial \mathcal{L}_{\le t} / \partial \text{emb}_{>t}| \equiv 0.0$), and (iii) 100\% non-NaN gradient coverage across all trainable parameters.
+\paragraph{Dataset, Hardware \& Full Disclosure.} All V4 experiments train on the full 90\,MB \texttt{enwik8} training split and report exact BPB on the complete 5\,MB validation ($90\text{M}\text{--}95\text{M}$) and 5\,MB test ($95\text{M}\text{--}100\text{M}$) splits on a single local NVIDIA RTX 5070 Laptop GPU (8\,GB VRAM, native BF16). We evaluate two controlled V4 scales: \texttt{small6} ($d=256, L=6, H=4, \sim 5.1\text{--}5.5$\,M params, 1,600 steps, batch $32 \times 512$, 15 controlled variants + 3-seed significance) and \texttt{base} ($d=384, L=6, H=6, \sim 11.5\text{--}11.9$\,M params, 2,000 steps, batch $32 \times 512$ via grad\_accum=2, 7 flagship variants). All models use AdamW ($\text{lr}=1.5\times 10^{-3}$, weight decay 0.05, cosine decay); we explicitly disclose that 1.58-bit \texttt{BitLinear} variants use a $1.25\times$ learning-rate multiplier ($\text{lr}=1.875\times 10^{-3}$) to compensate for STE ternary quantization noise. Mid-training validation uses a fixed 48-batch subset for consistent learning curves, while final model selection and all reported Val/Test numbers are evaluated on the full 5\,MB splits. All checkpoints save full NumPy + PyTorch CPU/CUDA RNG state.
+\paragraph{Automated Verification.} Every V4 variant passes automated GPU tests verifying: (i) $\max |\partial \mathcal{L}_{\le t}/\partial \text{emb}_{>t}| \equiv 0.0$ across all configs, (ii) 100\% finite gradient coverage, (iii) \texttt{forward\_step} vs.\ parallel \texttt{forward} agreement ($7.2\times 10^{-7}$ for RoPE KV-cache, $3.8\times 10^{-6}$ for Causal Entropy-MoD, and $5.1\times 10^{-4}$\,BPB with $0.0$ determinism for 1.58-bit MoD), and (iv) 100\% bit-exact arithmetic coding round-trip verification.
 
 \section{Results and Analysis}\label{sec:results}
 
-\subsection{Main 90\,MB \texttt{enwik8} Benchmark}
-Table~\ref{tab:main90m} reports full 5\,MB validation and 5\,MB test BPB across all 8 core variants, and Figure~\ref{fig:shadowing}--\ref{fig:pareto} visualize training dynamics and efficiency Pareto frontiers.
+\subsection{Prior Table Compression Sweep ($41\times$ Reduction)}
+Figure~\ref{fig:pareto}(a) shows standalone prior BPB across deployed table sizes on 5\,MB \texttt{enwik8} Test: compressing V3's dense 57.73\,MB FP16 table (2.2081\,BPB) via Order-1-backed sparse Top-$K$ quantization yields \textbf{2.6040} at 0.45\,MB, \textbf{2.3611} at \textbf{1.41\,MB} ($41\times$ smaller, our V4 default), \textbf{2.3106} at 2.34\,MB, and \textbf{2.2805} at 3.61\,MB (identical row coverage to V3 at $16\times$ smaller size). OOF calibration stabilizes validation MoD activation at 47.9\% (65.0\% active layer compute across 6 layers).
+
+\subsection{Universal Anti-Shadowing, Routing Controls \& Single-Factor Ablations}
+Table~\ref{tab:small6} and Figure~\ref{fig:shadowing} present our complete 15-variant \texttt{small6} matrix and 3-seed significance runs (seeds 42, 137, 2026), directly answering every controlled-ablation question:
 
 \begin{table}[t]
 \centering
-\caption{Main benchmark on full 90\,MB \texttt{enwik8} (\texttt{base} scale, 3,000 steps, evaluated on complete 5\,MB Val and 5\,MB Test splits, NVIDIA L4 GPU). Zero-param 0..4-gram statistical prior alone achieves 2.2089 Val / 2.2081 Test BPB. Packed size counts BitLinear weights at 1.585 bits/param and non-quantized params at 16 bits/param.}
-\label{tab:main90m}
+\caption{Controlled V4 ablation matrix on full 90\,MB \texttt{enwik8} (\texttt{small6} $\sim 5.1\text{--}5.5$\,M params, 1,600 steps, complete 5\,MB Val/Test, RTX 5070 BF16). Total deployed size sums packed neural weights and the 1.41\,MB compact prior. Rightmost column reports 3-seed Test BPB (seeds 42, 137, 2026) on the five headline variants.}
+\label{tab:small6}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrrrr}
+\begin{tabular}{lrrrrrrrr}
 \toprule
-\textbf{Model Variant} & \textbf{Params} & \textbf{Size} & \textbf{Active} & \textbf{Val BPB} $\downarrow$ & \textbf{Test BPB} $\downarrow$ & \textbf{Eval kB/s} $\uparrow$ & \textbf{VRAM} \\
- & (M) & (MB) & Compute & (5\,MB) & (5\,MB) & (L4) & (MB) \\
+\textbf{Model Variant (\texttt{small6})} & \textbf{Params} & \textbf{Neural} & \textbf{Prior} & \textbf{Total} & \textbf{Active} & \textbf{Val BPB} $\downarrow$ & \textbf{Test BPB} $\downarrow$ & \textbf{3-Seed Test BPB} \\
+ & (M) & (MB) & (MB) & \textbf{(MB)} & (Pad \%) & (seed 42) & (seed 42) & (mean $\pm$ std) \\
 \midrule
-\texttt{B0\_Transformer} (RoPE, $O(N^2)$) & 11.48 & 21.90 & 100.0\% & 1.4531 & 1.4321 & \textbf{596.6} & 2059 \\
-\texttt{B1\_LinearSSM} ($O(1)$ state) & 11.74 & 22.40 & 100.0\% & 1.4521 & 1.4500 & 263.6 & 2898 \\
+\texttt{V4\_B0\_Transformer} & 5.10 & 9.73 & 0.00 & 9.72 & 100\% & 1.8019 & 1.7875 & $1.7594 \pm 0.0348$ \\
+\textbf{\texttt{V4\_B0\_Plus\_AntiShadow}} & 5.21 & 9.94 & 1.41 & 11.35 & 100\% & \textbf{1.6619} & \textbf{1.6327} & \textbf{$1.6594 \pm 0.0439$} \\
+\texttt{V4\_B1\_LinearSSM} & 5.36 & 10.23 & 0.00 & 10.23 & 100\% & 1.7461 & 1.7382 & $1.7355 \pm 0.0023$ \\
+\textbf{\texttt{V4\_Flat\_BF16}} & 5.48 & 10.45 & 1.41 & 11.86 & 100\% & \textbf{1.7234} & \textbf{1.7126} & \textbf{$1.7140 \pm 0.0031$} \\
 \midrule
-\texttt{F0\_EPBitNet} (V1 hard chunk, 1.58b) & 11.54 & \textbf{2.76} & 31.3\% & 1.7312 & 1.7264 & 236.6 & 8185 \\
-\texttt{V2B\_EntropyMoD} (V2 crutch, 1.58b) & 11.95 & 3.03 & 69.1\% & 1.5616 & 1.5637 & 165.5 & 7974 \\
-\texttt{V3B\_EntropyMoD\_NoCrutch} (1.58b) & 11.94 & 3.00 & 69.1\% & 1.5536 & 1.5491 & 166.5 & 7965 \\
-\textbf{\texttt{V3C\_PriorDropAux\_BitNet}} (1.58b) & 11.95 & \textbf{3.03} & \textbf{69.1\%} & \textbf{1.5258} & \textbf{1.5158} & 165.6 & 7967 \\
+\texttt{V4\_MoD\_NoDeltaT\_BF16} & 5.49 & 10.47 & 1.41 & 11.88 & 65.0\% (73.5\%) & 1.7522 & 1.7402 & $1.7418 \pm 0.0011$ \\
+\texttt{V4\_MoD\_BF16} (mult.\ $\Delta t$) & 5.49 & 10.47 & 1.41 & 11.88 & 65.0\% (73.5\%) & 1.7594 & 1.7482 & — \\
+\texttt{V4\_RandomMoD\_BF16} & 5.49 & 10.47 & 1.41 & 11.88 & 65.4\% (65.4\%) & 1.8132 & 1.7943 & — \\
+\texttt{V4\_Dense4L\_BF16} (Iso-FLOP) & 3.70 & 7.06 & 1.41 & 8.46 & 100\% (4L) & 1.7453 & 1.7326 & — \\
+\textbf{\texttt{V4\_MoD\_NoDeltaT\_BitNet}} & 5.49 & \textbf{1.53} & 1.41 & \textbf{2.93} & 65.0\% (73.5\%) & 1.8399 & 1.8225 & — \\
 \midrule
-\texttt{V3D\_PriorDropAux\_BF16} (MoD) & 11.93 & 22.75 & \textbf{69.1\%} & 1.4790 & 1.4808 & \textbf{295.2} & 5608 \\
-\textbf{\texttt{V3E\_FlatPriorDropAux\_BF16}} & 11.91 & 22.73 & 100.0\% & \textbf{1.4358} & \textbf{1.4278} & 228.3 & 5756 \\
+\texttt{V4\_Abl\_NaiveCrutch} ($b_0{=}0,p{=}0,\alpha{=}0$) & 5.48 & 10.45 & 1.41 & 11.86 & 100\% & 1.7650 & 1.7542 & — \\
+\texttt{V4\_Abl\_NoInitBias} ($b_0{=}0$) & 5.48 & 10.45 & 1.41 & 11.86 & 100\% & 1.7258 & 1.7156 & — \\
+\texttt{V4\_Abl\_NoPriorDrop} (Aux only) & 5.48 & 10.45 & 1.41 & 11.86 & 100\% & \textbf{1.7227} & \textbf{1.7097} & — \\
+\texttt{V4\_Abl\_NoAuxLoss} (Drop only) & 5.48 & 10.45 & 1.41 & 11.86 & 100\% & 1.7240 & 1.7129 & — \\
+\texttt{V4\_Abl\_FiLMOnly} (no logit prior) & 5.47 & 10.44 & 1.41 & 11.84 & 100\% & 1.7338 & 1.7240 & — \\
 \bottomrule
 \end{tabular}%
 }
@@ -151,100 +148,108 @@ Table~\ref{tab:main90m} reports full 5\,MB validation and 5\,MB test BPB across 
 
 \begin{figure}[t]
     \centering
-    \includegraphics[width=\textwidth]{figures/fig1_gradient_shadowing.jpg}
-    \caption{\textbf{Solving Prior Gradient Shadowing on 90\,MB \texttt{enwik8}.} \textbf{(a)} Validation BPB convergence: \texttt{V3E} consistently outperforms both \texttt{B1\_LinearSSM} and \texttt{B0\_Transformer} across all 3,000 steps, while \texttt{V3C} (3.03\,MB) cleanly beats the crutch-afflicted \texttt{V2B}. \textbf{(b)} Learned prior gate trajectory: naive fusion (\texttt{V2B}) surges to $\lambda \approx 0.89$ and remains trapped near $0.80$, whereas Prior-Dropout + Aux Loss (\texttt{V3C}/\texttt{V3D}) converges smoothly to $\lambda \approx 0.05\text{--}0.08$.}
+    \includegraphics[width=\textwidth]{figures_v4/fig1_v4_anti_shadowing.png}
+    \caption{\textbf{Universal Anti-Shadowing Prior Fusion \& Single-Factor Gate Dynamics (90\,MB \texttt{enwik8}, \texttt{small6}).} \textbf{(a)} Adding our 1.41\,MB compact anti-shadowing prior boosts both RoPE Transformer ($-0.155$\,BPB on seed 42; $-0.100$\,BPB 3-seed mean) and Linear-SSM ($-0.026$\,BPB), whereas \texttt{NaiveCrutch} degrades worse than prior-free \texttt{B1}. \textbf{(b)} Gate trajectory $\lambda$: \texttt{NaiveCrutch} spikes to $0.959$ and stays trapped at $0.856$, while \emph{either} Auxiliary Loss or Prior-Dropout independently collapses the crutch to $0.07\text{--}0.13$.}
     \label{fig:shadowing}
 \end{figure}
 
-Four decisive findings emerge from Table~\ref{tab:main90m}:
+Four decisive insights emerge from Table~\ref{tab:small6}:
 \begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{$O(1)$ Linear-SSM Surpasses RoPE Transformer:} While prior-free \texttt{B1\_LinearSSM} trails \texttt{B0\_Transformer} on 5\,MB Test BPB ($1.4500$ vs.\ $1.4321$, $+0.0179$\,BPB), adding our anti-shadowing statistical prior and per-layer EntropyFiLM (\texttt{V3E}) delivers a \textbf{$-0.0222$ Test BPB} gain over \texttt{B1}—beating \texttt{B0\_Transformer} on \emph{both} Validation (\textbf{1.4358} vs.\ 1.4531) and Test (\textbf{1.4278} vs.\ 1.4321) with $O(1)$ inference memory.
-    \item \textbf{Monotonic 4-Stage Evolution at $\sim$3\,MB ($-0.2106$\,BPB):} Replacing V1 hard chunking (\texttt{F0}, 1.7264) with Causal Entropy-MoD (\texttt{V2B}, 1.5637) eliminates cross-chunk delay ($-0.1627$\,BPB). Removing the naive output crutch (\texttt{V3B}, 1.5491) recovers $-0.0146$\,BPB, confirming persistent gradient shadowing. Re-enabling the prior with Prior-Dropout + Aux Loss (\texttt{V3C}, \textbf{1.5158}) adds a further $-0.0333$\,BPB net gain ($-0.0479$\,BPB over \texttt{V2B}) with identical architecture and \textbf{3.03\,MB} packed weights.
-    \item \textbf{Clean Cost Decomposition Across Compression Axes:} Going from \texttt{V3E} to \texttt{V3D} cuts \textbf{30.9\%} active compute and speeds up L4 throughput by \textbf{+29.3\%} ($228.3 \to 295.2$\,kB/s, exceeding prior-free \texttt{B1}'s $263.6$\,kB/s) at $+0.0530$\,Test BPB. Quantizing \texttt{V3D} to 1.58-bit \texttt{V3C} shrinks weights \textbf{7.5$\times$} ($22.75 \to 3.03$\,MB) for only \textbf{+0.0350\,Test BPB}.
-    \item \textbf{Note on Fake-Quantization Throughput:} In eager PyTorch, \texttt{BitLinear} simulates ternary weights in BF16 (hence \texttt{V3C}'s $165.6$\,kB/s appears slower than \texttt{V3D}); realizing real hardware speedups from 3.03\,MB ternary weights requires dedicated LUT-GEMM / low-bit kernels.
+    \item \textbf{Backbone-Agnostic Anti-Shadowing Gain:} Adding our 1.41\,MB prior yields a massive \textbf{$-0.1000$\,Test BPB} 3-seed gain on RoPE Transformer ($1.7594 \to 1.6594$)—which otherwise lacks local convolutional $N$-gram inductive bias and exhibits $15\times$ higher seed variance ($\pm 0.035$) than Linear-SSM ($\pm 0.0023$). On Linear-SSM, the $-0.0215$\,BPB gain ($1.7355 \to 1.7140$) is $7\times$ above seed noise.
+    \item \textbf{Single-Factor Dissection of Prior Shadowing:} Turning off all three fixes (\texttt{NaiveCrutch}) drives $\lambda \to 0.959$ (final $0.856$), degrading Test BPB to $1.7542$ ($+0.0160$ \emph{worse} than prior-free \texttt{B1}). Enabling \emph{either} Auxiliary Pure-Neural Loss alone (\texttt{NoPriorDrop}, \textbf{1.7097}) or Prior-Dropout alone (\texttt{NoAuxLoss}, \textbf{1.7129}) independently breaks the trap (recovering $-0.041\text{--}0.045$\,BPB), while \texttt{FiLMOnly} ($1.7240$) proves that over half of the SSM improvement ($-0.0142$ of $-0.0256$\,BPB) comes purely from per-layer \texttt{EntropyFiLM}.
+    \item \textbf{Entropy-MoD Decisively Beats Random-MoD, with Candid Iso-FLOP \& $\Delta t$ Findings:} At matched 65.0\% vs.\ 65.4\% compute, \texttt{V4\_MoD\_NoDeltaT\_BF16} ($1.7402$) crushes \texttt{V4\_RandomMoD\_BF16} ($1.7943$) by \textbf{$-0.0541$\,Test BPB} while speeding up evaluation by $+31.9\%$ over \texttt{V4\_Flat\_BF16} ($386.2$ vs.\ $292.9$\,kB/s). Interestingly, multiplying decay by raw $\Delta t$ (\texttt{V4\_MoD\_BF16}, $1.7482$) slightly hurts ($+0.0080$\,BPB) because skipping long boilerplate spans over-decays short-horizon heads, whereas unit-step recurrence naturally bridges filler like implicit subword compression. Candidly, under short training budgets at 5\,M--12\,M scale, an Iso-FLOP 4-layer dense model (\texttt{V4\_Dense4L\_BF16}, $1.7326$) still edges out 6-layer MoD ($1.7402$) by $0.0076$\,BPB due to zero gather/scatter overhead and full gradient updates on all layers.
+    \item \textbf{Real \texttt{enwik8} Routing Interpretability:} Figure~\ref{fig:heatmap} visualizes Causal Entropy-MoD on an unmodified \texttt{enwik8} test slice (\texttt{<title>Icon programming language</title>...<id>14801</id>}), routing only \textbf{22.6\%} of bytes through all 6 layers—precisely firing on word roots and unpredictable article ID digits (\texttt{14801}) while bypassing repetitive XML tags at Depth 2.
 \end{enumerate}
 
 \begin{figure}[t]
     \centering
-    \includegraphics[width=0.96\textwidth]{figures/fig2_pareto_frontier.png}
-    \caption{\textbf{Efficiency Pareto Frontiers on 90\,MB \texttt{enwik8} (5\,MB Test Split).} \textbf{(a)} Test BPB vs.\ effective packed weight size (log scale): \texttt{V3C} dominates the ultra-lightweight 3\,MB regime while \texttt{V3E} achieves the best overall accuracy. \textbf{(b)} Test BPB vs.\ active layer compute ratio.}
-    \label{fig:pareto}
+    \includegraphics[width=\textwidth]{figures_v4/fig3_v4_entropy_mod_real.png}
+    \caption{\textbf{Causal Entropy-MoD Routing on an Unmodified \texttt{enwik8} Test Excerpt.} Using our 1.41\,MB OOF-calibrated prior, only 22.6\% of bytes trigger the deep 6-layer path (blue)—focusing precisely on structural openers, title roots, and unpredictable ID digits (\texttt{14801}) while skipping XML boilerplate at Depth 2.}
+    \label{fig:heatmap}
 \end{figure}
 
-\subsection{Statistical Significance (3 Seeds) and Scaling to 28\,M Parameters}
-Table~\ref{tab:seeds} verifies robustness across independent random seeds (left) and model scale (right).
+\subsection{Base-Scale ($\sim$12\,M) Total-Size Comparison \& 28\,M Scaling Context}
+Table~\ref{tab:base12m} and Figure~\ref{fig:pareto}(b) confirm all core trends at \texttt{base} ($\sim 12$\,M) scale with full honest total-size accounting (neural $+$ prior). \texttt{V4\_B0\_Plus\_AntiShadow} again decisively beats \texttt{V4\_B0\_Transformer} by \textbf{$-0.0502$\,Test BPB} ($1.5924 \to 1.5422$). Crucially, \texttt{V4\_MoD\_NoDeltaT\_BitNet} deploys in just \textbf{4.41\,MB total} ($3.00$\,MB neural $+$ $1.41$\,MB prior, $5.0\times$ smaller than Transformer) with peak training VRAM slashed to \textbf{3,277\,MB} (down from 7,967\,MB in V3), and its 1.58-bit quantization gap narrows sharply from $+0.0823$ at 5\,M to $+0.0481$\,BPB at 12\,M—consistent with our earlier 3,000-step L4 scaling runs (28\,M \texttt{V3C}: 6.53\,MB neural weights, 1.4466\,BPB, where both quantization and MoD gaps continued shrinking with scale).
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Left:} Multi-seed significance on 90\,MB \texttt{enwik8} (\texttt{base}, 2,000 steps, 3 seeds: 42, 137, 2026). \textbf{Right:} Large-scale scaling (\texttt{large} $\sim$28\,M params, 8 layers, $d=512$, 3,000 steps, 90\,MB \texttt{enwik8}).}
-\label{tab:seeds}
+\caption{Base-scale ($\sim 12$\,M) V4 comparison on full 90\,MB \texttt{enwik8} (2,000 steps, complete 5\,MB Val/Test, RTX 5070 8\,GB). Total Size explicitly includes the 1.41\,MB compact prior.}
+\label{tab:base12m}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lccc|lcccc}
+\begin{tabular}{lrrrrrrrrr}
 \toprule
-\multicolumn{4}{c|}{\textbf{3-Seed Significance (\texttt{base}, 2,000 steps)}} & \multicolumn{5}{c}{\textbf{Large-Scale Scaling (\texttt{large} $\sim$28\,M, 3,000 steps)}} \\
-\cmidrule(lr){1-4}\cmidrule(lr){5-9}
-Model & Size & Val BPB & Test BPB & Model & Size & Act. & Val BPB & Test BPB \\
+\textbf{Model Variant (\texttt{base})} & \textbf{Params} & \textbf{Neural} & \textbf{Prior} & \textbf{Total} & \textbf{Active} & \textbf{Val BPB} $\downarrow$ & \textbf{Test BPB} $\downarrow$ & \textbf{Eval} $\uparrow$ & \textbf{VRAM} \\
+ & (M) & (MB) & (MB) & \textbf{(MB)} & (Pad \%) & (5\,MB) & (5\,MB) & (kB/s) & (MB) \\
 \midrule
-\texttt{B0\_Trans.} & 21.9\,MB & $1.5011{\pm}.0012$ & $1.4773{\pm}.0011$ & \texttt{B0\_Trans.} (26.8M) & 51.0\,MB & 100\% & 1.3930 & 1.3725 \\
-\texttt{B1\_LinSSM} & 22.4\,MB & $1.5184{\pm}.0040$ & $1.5192{\pm}.0038$ & \texttt{B1\_LinSSM} (27.8M) & 52.9\,MB & 100\% & 1.4002 & 1.3949 \\
-\texttt{V3C} (1.58b) & \textbf{3.0\,MB} & $1.5916{\pm}.0062$ & $1.5869{\pm}.0068$ & \textbf{\texttt{V3C}} (28.1M, 1.58b) & \textbf{6.53\,MB} & \textbf{65.2\%} & \textbf{1.4547} & \textbf{1.4466} \\
-\texttt{V3D} (BF16) & 22.8\,MB & $1.5391{\pm}.0037$ & $1.5402{\pm}.0050$ & \texttt{V3D} (28.1M, BF16) & 53.5\,MB & \textbf{65.2\%} & \textbf{1.4137} & \textbf{1.4129} \\
+\texttt{V4\_B0\_Transformer} & 11.48 & 21.90 & 0.00 & 21.90 & 100\% & 1.6148 & 1.5924 & \textbf{565.8} & 1355 \\
+\textbf{\texttt{V4\_B0\_Plus\_AntiShadow}} & 11.65 & 22.23 & 1.41 & 23.63 & 100\% & \textbf{1.5728} & \textbf{1.5422} & 386.2 & 1587 \\
+\texttt{V4\_B1\_LinearSSM} & 11.74 & 22.40 & 0.00 & 22.40 & 100\% & 1.6313 & 1.6282 & 243.5 & 2689 \\
+\texttt{V4\_Flat\_BF16} & 11.91 & 22.73 & 1.41 & 24.13 & 100\% & 1.6290 & 1.6240 & 204.0 & 2918 \\
+\texttt{V4\_Dense4L\_BF16} (Iso-FLOP) & 8.01 & 15.28 & 1.41 & 16.69 & 100\% (4L) & 1.6410 & 1.6365 & 283.4 & 1983 \\
+\texttt{V4\_MoD\_NoDeltaT\_BF16} & 11.93 & 22.75 & 1.41 & 24.16 & 65.0\% (71.7\%) & 1.6560 & 1.6528 & 238.3 & 2837 \\
+\textbf{\texttt{V4\_MoD\_NoDeltaT\_BitNet}} & 11.94 & \textbf{3.00} & 1.41 & \textbf{4.41} & \textbf{65.0\%} (71.7\%) & 1.7103 & 1.7009 & 149.1 & 3277 \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-Across 3 random seeds, standard deviations remain tightly bounded within $\pm 0.0011\text{--}0.0068$\,BPB—confirming that all architectural improvements are statistically decisive ($5\times\text{--}30\times$ above seed noise). Even more encouragingly, scaling from 12\,M to 28\,M reveals \textbf{positive scaling behavior} for both compression mechanisms:
-\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
-    \item The 1.58-bit quantization gap (\texttt{V3D} $\to$ \texttt{V3C}, now an \textbf{8.2$\times$} weight reduction from 53.5\,MB to \textbf{6.53\,MB}) \emph{narrows} from $+0.0350$ to \textbf{$+0.0337$\,Test BPB}.
-    \item The Causal Entropy-MoD gap relative to full-compute \texttt{B1\_LinearSSM} (\texttt{V3D} vs.\ \texttt{B1}) shrinks sharply from $+0.0308$\,BPB (at 69.1\% compute, 12\,M) down to just \textbf{$+0.0180$\,BPB} (even while cutting \emph{more} compute to \textbf{65.2\%} across 8 layers at 28\,M!), while still outpacing \texttt{B1} in throughput ($162.8$ vs.\ $159.3$\,kB/s).
-    \item Remarkably, 28\,M \texttt{V3C} (\textbf{6.53\,MB}, 65.2\% compute, \textbf{1.4466 Test BPB}) outperforms full-precision 12\,M \texttt{B1\_LinearSSM} (22.4\,MB, 100\% compute, 1.4500 Test BPB) at \textbf{$3.4\times$ smaller weight size}.
-\end{itemize}
-
-\subsection{Fine-Grained Component Ablations \& Entropy-MoD Interpretability}
-On the 16\,MB \texttt{enwik8} ablation split (800 steps, RTX 5070), single-factor removals from \texttt{F0\_EPBitNet} (Test 1.8563) isolate each sub-component's contribution: removing the statistical prior (\texttt{A1}) degrades Test BPB by \textbf{$+0.1313$} (1.9876); removing per-layer \texttt{EntropyFiLM} while keeping the output prior (\texttt{A2}) degrades Test BPB by \textbf{$+0.0122$} (1.8685); replacing entropy-driven boundaries with fixed 4-byte strides (\texttt{A3}) degrades Test BPB by \textbf{$+0.0072$} (1.8635).
-
-Figure~\ref{fig:heatmap} visualizes Causal Entropy-MoD's byte-level routing on a Wikipedia XML sentence. Without any subword tokenizer or routing supervision, the causal entropy criterion routes only \textbf{42.6\%} of bytes through the deep 6-layer path—automatically skipping repetitive XML markup (\texttt{title>}, \texttt{/title>}) and predictable word suffixes (\texttt{-ificial}, \texttt{-uter}, \texttt{-ence}) at Depth 2 while focusing deep compute precisely on structural openers (\texttt{<}) and word roots.
-
 \begin{figure}[t]
     \centering
-    \includegraphics[width=\textwidth]{figures/fig3_entropy_mod_heatmap.png}
-    \caption{\textbf{Interpretable Byte-Level Routing of Causal Entropy-MoD.} Surprise $S_t$ (top) and assigned network depth (bottom) on a Wikipedia XML excerpt. Only 42.6\% of bytes trigger the deep 6-layer path (blue); repetitive tags and word suffixes bypass intermediate layers at Depth 2 (gray).}
-    \label{fig:heatmap}
+    \includegraphics[width=\textwidth]{figures_v4/fig2_v4_total_pareto.png}
+    \caption{\textbf{Prior Compression Curve \& Honest Total-Size Comparison.} \textbf{(a)} Order-1-backed sparse Top-$K$ quantization compresses the prior $41\times$ ($57.7 \to 1.41$\,MB) while preserving strong zero-neural-param BPB ($2.361$). \textbf{(b)} 12\,M \texttt{base} Test BPB with full neural $+$ prior size accounting.}
+    \label{fig:pareto}
 \end{figure}
 
-\subsection{End-to-End Bit-Exact Lossless Compression Benchmark}
-To verify real-world compression utility beyond theoretical cross-entropy, we pair our trained 3.03\,MB \texttt{V3C\_PriorDropAux\_BitNet} checkpoint with a 32-bit integer arithmetic coder on a 1,024-byte held-out \texttt{enwik8} test packet (offset 95,000,000) and verify bit-exact reconstruction (\texttt{decoded == original}). Table~\ref{tab:compress} shows that on short 1\,KB packets—representative of wireless, satellite, and IoT communication payloads where dictionary codecs lack warm-up history—our 3.03\,MB neural-prior compressor achieves \textbf{162 bytes (1.2656 BPB)}, compressing \textbf{$3.83\times\text{--}4.31\times$ smaller} than \texttt{gzip}, \texttt{lzma}, and \texttt{bzip2}.
+\subsection{True $O(1)$ Long-Context Streaming \& Fair Multi-Packet Lossless Compression}
+\paragraph{Long-Context Memory \& Latency ($L=512 \to 16{,}384$).} Figure~\ref{fig:longcomp}(a) benchmarks autoregressive \texttt{forward\_step} on RTX 5070 (\texttt{base} 12\,M, BF16). While RoPE Transformer's KV-cache explodes linearly from $4.50$\,MB ($L=512$) to \textbf{144.00\,MB} ($L=16{,}384$; peak VRAM $223.6$\,MB; per-byte latency rising $+93\%$ from $3.77 \to 7.27$\,ms/B), both \texttt{V4\_Flat\_BF16} and \texttt{V4\_MoD\_BF16} hold inference state flat at \textbf{0.576\,MB} (\textbf{$250\times$ smaller}, total VRAM $34.3$\,MB), and \texttt{V4\_MoD\_BF16} executes middle layers on only 45.4\% of bytes, lowering streaming latency from $11.33$ to \textbf{8.37\,ms/B} ($-26\%$).
+
+\paragraph{Fair Multi-Packet Bit-Exact Compression.} Replacing V3's single 1\,KB probe, Table~\ref{tab:compress} and Figure~\ref{fig:longcomp}(b) evaluate 10 codecs with 100\% verified bit-exact round-trip decompression across \textbf{20 uniformly spaced 1\,KB test packets} spanning the entire 5\,MB \texttt{enwik8} Test split plus an \textbf{8\,KB contiguous test block} (\texttt{offset=96,000,000}). To ensure strict fairness, we include \texttt{zstd -19} equipped with pre-shared dictionaries (110\,KB and size-matched 1.4\,MB) trained on the \emph{identical 90\,MB training split}, our standalone 1.41\,MB compact prior $+$ 32-bit AC, and trained Transformers capped to their $L=512$ RoPE training window (avoiding unfair length-extrapolation collapse), while Linear-SSMs stream the full 1\,KB and 8\,KB payloads continuously in $O(1)$ memory.
 
 \begin{table}[t]
 \centering
-\caption{Bit-exact lossless compression on a 1,024-byte held-out \texttt{enwik8} test packet (\texttt{offset=95,000,000}).}
+\caption{Fair multi-packet bit-exact lossless compression benchmark (20 uniformly spaced 1\,KB packets across 5\,MB \texttt{enwik8} Test + 8\,KB contiguous block; 100\% verified \texttt{decoded == original}). Pre-shared \texttt{zstd} dictionaries and all neural models are trained on the identical 90\,MB \texttt{enwik8} training split.}
 \label{tab:compress}
-\small
-\begin{tabular}{lcccc}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrr}
 \toprule
-\textbf{Compressor} & \textbf{Compressed Size} & \textbf{Achieved BPB} $\downarrow$ & \textbf{Ratio vs.\ Raw} & \textbf{Bit-Exact Lossless} \\
+\textbf{Codec} & \textbf{Total Deployed} & \textbf{20$\times$1\,KB Mean} & \textbf{20$\times$1\,KB BPB} $\downarrow$ & \textbf{8\,KB Block} & \textbf{8\,KB BPB} $\downarrow$ \\
+ & \textbf{Size (MB)} & \textbf{Bytes} & (mean $\pm$ std) & \textbf{Bytes} & \\
 \midrule
-Raw Input & 1,024 bytes & 8.0000 & $1.00\times$ & — \\
-\texttt{bzip2} (level 9) & 699 bytes & 5.4609 & $1.46\times$ & Yes \\
-\texttt{lzma / 7z} (preset 9) & 672 bytes & 5.2500 & $1.52\times$ & Yes \\
-\texttt{gzip / zlib} (level 9) & 620 bytes & 4.8438 & $1.65\times$ & Yes \\
-\textbf{\texttt{EP-BitNet V3C} (3.03\,MB)} & \textbf{162 bytes} & \textbf{1.2656} & \textbf{6.32$\times$} & \textbf{Yes (Verified)} \\
+\texttt{lzma -9} (cold-start) & — & 581.2\,B & $4.5406 \pm 1.0697$ & 3,872\,B & 3.7812 \\
+\texttt{bzip2 -9} (cold-start) & — & 549.8\,B & $4.2953 \pm 0.9803$ & 3,735\,B & 3.6475 \\
+\texttt{gzip -9} (cold-start) & — & 491.4\,B & $3.8395 \pm 0.9641$ & 3,863\,B & 3.7725 \\
+\texttt{zstd -19} (110\,KB 90M dict) & 0.11 & 357.8\,B & $2.7949 \pm 0.6061$ & 2,986\,B & 2.9160 \\
+\textbf{\texttt{zstd -19} (1.4\,MB 90M dict)} & \textbf{1.40} & 332.2\,B & $2.5957 \pm 0.5353$ & 2,672\,B & 2.6094 \\
+\textbf{\texttt{Pure\_Compact\_Prior} + 32b AC} & \textbf{1.41} & 323.5\,B & $2.5277 \pm 0.5615$ & 2,440\,B & 2.3828 \\
+\midrule
+\textbf{\texttt{V4\_MoD\_NoDeltaT\_BitNet} + AC} & \textbf{4.41} & \textbf{228.1\,B} & \textbf{$1.7824 \pm 0.4310$} & \textbf{1,798\,B} & \textbf{1.7559} \\
+\texttt{V4\_B1\_LinearSSM} + AC ($O(1)$ stream) & 22.40 & 218.2\,B & $1.7051 \pm 0.4643$ & \textbf{1,736\,B} & \textbf{1.6953} \\
+\texttt{V4\_B0\_Transformer} + AC (512-cap) & 21.90 & 213.1\,B & $1.6645 \pm 0.4255$ & 1,766\,B & 1.7246 \\
+\textbf{\texttt{V4\_B0\_Plus\_AntiShadow} + AC} & 23.63 & \textbf{202.0\,B} & \textbf{$1.5777 \pm 0.3984$} & \textbf{1,708\,B} & \textbf{1.6680} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures_v4/fig4_v4_longctx_and_compression.png}
+    \caption{\textbf{True $O(1)$ Long-Context Scaling \& Fair Multi-Packet Lossless Compression.} \textbf{(a)} At $L=16{,}384$, Linear-SSM state remains $0.576$\,MB ($250\times$ smaller than Transformer's 144.0\,MB KV-cache). \textbf{(b)} Across 20 uniformly spaced 1\,KB test packets, our 4.41\,MB total-size 1.58-bit model beats 90\,MB-dictionary \texttt{zstd -19} by 31.3\% and pure 1.41\,MB prior coding by 29.5\%.}
+    \label{fig:longcomp}
+\end{figure}
+
+Three clear conclusions follow from Table~\ref{tab:compress}: (i) Even our standalone 1.41\,MB compact prior ($2.5277$ / $2.3828$\,BPB) outperforms size-matched 1.4\,MB dictionary \texttt{zstd -19} ($2.5957$ / $2.6094$\,BPB); (ii) adding just 3.00\,MB of 1.58-bit neural weights (\textbf{4.41\,MB total}) delivers a further $-0.745$\,BPB net gain, cutting 1\,KB payloads by \textbf{31.3\%} vs.\ dictionary \texttt{zstd} ($228.1$ vs.\ $332.2$\,B) and \textbf{53.6\%} vs.\ \texttt{gzip}; and (iii) on the 8\,KB contiguous stream, unbounded $O(1)$ \texttt{V4\_B1\_LinearSSM} ($1.6953$) surpasses chunk-512 \texttt{V4\_B0\_Transformer} ($1.7246$) without context resets.
+
 \section{Limitations and Future Work}
-We highlight four concrete next steps toward scaling EP-BitNet into a general-purpose edge and communication foundation architecture:
 \begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Online Adaptive Context Priors:} Upgrading the static offline $N$-gram table to an \emph{online adaptive suffix tree / dynamic PPM} updated on the fly during inference would endow $O(1)$-VRAM linear state-space models with near-infinite exact associative recall (solving SSMs' main long-context copy bottleneck).
-    \item \textbf{Cross-Domain \& Multimodal Byte Streams:} Extending evaluation beyond \texttt{enwik8} to multi-byte UTF-8 Chinese text, source code, and raw audio/sensor streams—where extreme redundancy (e.g., silence, multi-byte UTF-8 continuation bytes) can amplify Entropy-MoD compute savings even further.
-    \item \textbf{Hardware-Native 1.58-Bit Kernels:} Implementing dedicated Triton / C++ LUT-GEMM and step-by-step $O(1)$ recurrent inference kernels (\texttt{forward\_step}) to translate the $7.5\times$ weight compression and 31\% compute reduction into $5\times\text{--}10\times$ wall-clock edge speedups and real-time arithmetic coding.
-    \item \textbf{Scaling Anti-Shadowing Fusion to Larger Models:} Investigating Prior-Dropout and auxiliary pure-neural supervision at 100\,M--1\,B+ scale alongside non-parametric retrieval stores (e.g., Infini-gram / RAG) to establish general scaling laws for neural-statistical co-training.
+    \item \textbf{Training Horizon \& Scale:} Our local RTX 5070 V4 runs cover 1,600--2,000 steps ($\sim 0.3\text{--}0.7$ epochs of 90\,MB \texttt{enwik8}). Evaluating whether universal Anti-Shadowing gains and Entropy-MoD vs.\ Iso-FLOP dense trade-offs persist at full multi-epoch convergence (15k--30k steps) and 100\,M+ depth ($L \ge 16$) remains essential future work.
+    \item \textbf{Hardware-Native 1.58-Bit Kernels:} PyTorch eager training simulates ternary weights in BF16 (so \texttt{V4\_MoD\_BitNet}'s 149\,kB/s appears slower than BF16). Realizing true wall-clock speedups from 3.00\,MB ternary weights requires fused Triton / C++ LUT-GEMM kernels.
+    \item \textbf{Online Adaptive Context Priors:} Replacing the static 1.41\,MB table with an \emph{online adaptive PPM / suffix tree} updated on the fly during streaming would simultaneously remove offline domain assumptions and grant $O(1)$ Linear-SSMs exact long-range associative recall.
+    \item \textbf{Cross-Domain \& Communication Payloads:} Extending evaluation to multi-byte UTF-8 Chinese text, source code, and wireless short-packet joint source-channel coding.
 \end{enumerate}
 
 \section{Conclusion}
-We presented \textbf{EP-BitNet}, an entropy-modulated, 1.58-bit linear state-space byte language model guided by a zero-FLOP statistical source prior. Through rigorous causality-verified ablations across 16 configurations on \texttt{enwik8}, we demonstrated that replacing hard byte chunking with strictly causal Entropy-MoD eliminates cross-chunk latency while cutting 31\% compute, and that resolving \emph{Prior Gradient Shadowing} via 2-fold OOF priors, Prior-Dropout, and auxiliary pure-neural supervision enables an $O(1)$-memory linear state-space model to surpass a parameter-matched RoPE Transformer while allowing a 3.03\,MB ternary model to outperform standard lossless codecs by $\sim 4\times$ on short communication packets.
+We presented \textbf{EP-BitNet v4}, compressing our Order-1-backed statistical prior $41\times$ to \textbf{1.41\,MB}, cutting 1.58-bit training VRAM by \textbf{58.9\%}, implementing exact $O(1)$ \texttt{forward\_step} streaming ($250\times$ smaller state than Transformer KV-cache at 16\,KB), and validating every design axis with strict controls and 3-seed significance on full 90\,MB \texttt{enwik8}. Our experiments demonstrate that \emph{Anti-Shadowing Prior Fusion} is a backbone-agnostic improvement for both RoPE Transformers ($-0.050$ to $-0.100$\,BPB) and Linear-SSMs ($-0.022$\,BPB), that Causal Entropy-MoD beats random routing by $-0.054$\,BPB while transparently characterizing its Iso-FLOP dense boundary, and that a \textbf{4.41\,MB total-size} 1.58-bit model outperforms 90\,MB-dictionary \texttt{zstd -19} by \textbf{31.3\%} across 20 held-out 1\,KB packets with 100\% bit-exact lossless reconstruction.
 
 \begin{thebibliography}{10}\small
 \bibitem{vaswani2017attention} A.~Vaswani et al., ``Attention Is All You Need,'' \emph{NeurIPS}, 2017.

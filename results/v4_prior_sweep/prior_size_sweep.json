@@ -1,0 +1,92 @@
+[
+  {
+    "name": "compact_0.5MB",
+    "config": {
+      "max_k2": 4096,
+      "max_k3": 4096,
+      "max_k4": 4096,
+      "top_k": 8
+    },
+    "rows": 12545,
+    "deployed_size_mb": 0.454,
+    "val_bpb": 2.6186,
+    "test_bpb": 2.604,
+    "max_prob_sum_err": 9e-05,
+    "max_step_lp_err": 0.0,
+    "max_step_ef_err": 0.0,
+    "val_mod_active_rate": 0.4824,
+    "elapsed_s": 46.4
+  },
+  {
+    "name": "compact_1.4MB",
+    "config": {
+      "max_k2": 8192,
+      "max_k3": 16384,
+      "max_k4": 16384,
+      "top_k": 12
+    },
+    "rows": 41217,
+    "deployed_size_mb": 1.407,
+    "val_bpb": 2.3714,
+    "test_bpb": 2.3611,
+    "max_prob_sum_err": 0.000135,
+    "max_step_lp_err": 0.0,
+    "max_step_ef_err": 0.0,
+    "val_mod_active_rate": 0.4788,
+    "elapsed_s": 82.0
+  },
+  {
+    "name": "compact_2.3MB",
+    "config": {
+      "max_k2": 8192,
+      "max_k3": 24576,
+      "max_k4": 24576,
+      "top_k": 16
+    },
+    "rows": 57601,
+    "deployed_size_mb": 2.344,
+    "val_bpb": 2.3164,
+    "test_bpb": 2.3106,
+    "max_prob_sum_err": 0.000103,
+    "max_step_lp_err": 0.0,
+    "max_step_ef_err": 0.0,
+    "val_mod_active_rate": 0.4181,
+    "elapsed_s": 49.2
+  },
+  {
+    "name": "compact_3.8MB",
+    "config": {
+      "max_k2": 16384,
+      "max_k3": 49152,
+      "max_k4": 49152,
+      "top_k": 12
+    },
+    "rows": 114516,
+    "deployed_size_mb": 3.614,
+    "val_bpb": 2.2831,
+    "test_bpb": 2.2805,
+    "max_prob_sum_err": 0.000135,
+    "max_step_lp_err": 0.0,
+    "max_step_ef_err": 0.0,
+    "val_mod_active_rate": 0.3959,
+    "elapsed_s": 45.4
+  },
+  {
+    "name": "v3_dense_58MB",
+    "config": {
+      "max_k2": 16384,
+      "max_k3": 49152,
+      "max_k4": 49152,
+      "dense_fp16": true
+    },
+    "rows": 114516,
+    "deployed_size_mb": 57.728,
+    "val_bpb": 2.2089,
+    "test_bpb": 2.2081,
+    "max_prob_sum_err": 0.0,
+    "max_step_lp_err": 0.0,
+    "max_step_ef_err": 0.0,
+    "val_mod_active_rate": 0.5316,
+    "elapsed_s": 42.3
+  }
+]

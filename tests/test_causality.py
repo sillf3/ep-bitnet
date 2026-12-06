@@ -1,8 +1,8 @@
 """Strict mathematical unit tests for EP-BitNet:
   1. Exact equivalence between chunkwise_gated_linear_attn and step-by-step O(1) recurrence.
-  2. Strict autograd causality check (d L_{<=cut} / d emb_{>cut} == 0.0) across ALL 7 configs.
+  2. Strict autograd causality check (d L_{<=cut} / d emb_{>cut} == 0.0) across ALL V1-V4 configs.
   3. Exact forward perturbation causality check on prior, boundaries, and continuous paths.
-  4. Full gradient flow & BitLinear STE check across ALL 7 configs on CUDA.
+  4. Full gradient flow & BitLinear STE check across ALL V1-V4 configs on CUDA.
 """
 
 from __future__ import annotations
