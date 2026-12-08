@@ -403,13 +403,14 @@ def _apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.
 
 
 class CausalSelfAttention(nn.Module):
-    """Multi-head causal self-attention with RoPE, SDPA (FlashAttention), and exact KV-cache step()."""
+    """Multi-head causal self-attention with RoPE, SDPA (FlashAttention), optional short_conv, and exact KV-cache step()."""
 
-    def __init__(self, dim: int, n_heads: int, max_seq_len: int = 2048):
+    def __init__(self, dim: int, n_heads: int, max_seq_len: int = 2048, use_short_conv: bool = False):
         super().__init__()
         assert dim % n_heads == 0
         self.n_heads = n_heads
         self.head_dim = dim // n_heads
+        self.short_conv = CausalDepthwiseConv1d(dim, kernel_size=4) if use_short_conv else None
         self.qkv = nn.Linear(dim, dim * 3, bias=False)
         self.o_proj = nn.Linear(dim, dim, bias=False)
 
@@ -431,6 +432,8 @@ class CausalSelfAttention(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         B, L, D = x.shape
         H, dh = self.n_heads, self.head_dim
+        if self.short_conv is not None:
+            x = F.silu(self.short_conv(x))
         self._ensure_rope(L, x.device)
         qkv = self.qkv(x).view(B, L, 3, H, dh)
         q, k, v = qkv.unbind(dim=2)
@@ -448,7 +451,12 @@ class CausalSelfAttention(nn.Module):
         return self.o_proj(y)
 
     def init_state(self, batch_size: int, device: torch.device, dtype: torch.dtype) -> Dict[str, Optional[torch.Tensor]]:
-        return {"k_cache": None, "v_cache": None, "pos": 0}
+        return {
+            "k_cache": None,
+            "v_cache": None,
+            "pos": 0,
+            "conv_buf": self.short_conv.init_state(batch_size, device, dtype) if self.short_conv is not None else None,
+        }
 
     def step(
         self,
@@ -458,6 +466,10 @@ class CausalSelfAttention(nn.Module):
         """Autoregressive single-step attention with growing O(N) KV-cache."""
         B, D = x_t.shape
         H, dh = self.n_heads, self.head_dim
+        if self.short_conv is not None:
+            conv_out, new_buf = self.short_conv.step(x_t, state["conv_buf"])
+            x_t = F.silu(conv_out)
+            state["conv_buf"] = new_buf
         pos = int(state["pos"])
         self._ensure_rope(pos + 1, x_t.device)
 
@@ -497,10 +509,11 @@ class TransformerBlock(nn.Module):
         max_seq_len: int = 2048,
         use_entropy_film: bool = False,
         ent_dim: int = 3,
+        use_short_conv: bool = False,
     ):
         super().__init__()
         self.norm1 = RMSNorm(dim)
-        self.attn = CausalSelfAttention(dim, n_heads, max_seq_len=max_seq_len)
+        self.attn = CausalSelfAttention(dim, n_heads, max_seq_len=max_seq_len, use_short_conv=use_short_conv)
         self.norm2 = RMSNorm(dim)
         self.ffn = SwiGLUFFN(dim, ffn_hidden, use_bitlinear=False)
         if use_entropy_film:

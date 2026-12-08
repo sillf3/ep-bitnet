@@ -94,6 +94,7 @@ def evaluate_bpb(
     patch_lens = []
     gate_means = []
     epi_gate_means = []
+    ood_tau_means = []
     active_ratios = []
     padded_ratios = []
 
@@ -113,6 +114,7 @@ def evaluate_bpb(
         patch_lens.append(stats["avg_patch_len"])
         gate_means.append(stats["prior_gate_mean"])
         epi_gate_means.append(stats.get("episodic_gate_mean", 0.0))
+        ood_tau_means.append(stats.get("ood_tau_mean", 0.0))
         active_ratios.append(stats.get("active_compute_ratio", 1.0))
         padded_ratios.append(stats.get("padded_compute_ratio", stats.get("active_compute_ratio", 1.0)))
 
@@ -128,6 +130,7 @@ def evaluate_bpb(
         "avg_patch_len": float(np.mean(patch_lens)) if patch_lens else 1.0,
         "prior_gate_mean": float(np.mean(gate_means)) if gate_means else 0.0,
         "episodic_gate_mean": float(np.mean(epi_gate_means)) if epi_gate_means else 0.0,
+        "ood_tau_mean": float(np.mean(ood_tau_means)) if ood_tau_means else 0.0,
         "active_compute_ratio": float(np.mean(active_ratios)) if active_ratios else 1.0,
         "padded_compute_ratio": float(np.mean(padded_ratios)) if padded_ratios else 1.0,
     }

@@ -57,6 +57,7 @@ class ModelConfig:
     mod_threshold: float = 0.0            # causal threshold on 0.5*(S_norm + H_norm)
 
     # V5: Hippocampus (Complementary Learning Systems — Fast Episodic + Surprise-Gated Delta)
+    use_short_conv: bool = False          # Optional short_conv(k=4) on TransformerBlock for fair MQAR control
     use_static_prior: bool = True         # False => zero offline prior (pure online/neural)
     use_episodic_prior: bool = False      # Nonparametric O(1) OnlineEpisodicPrior
     episodic_window: int = 2048           # O(1) rolling ring buffer window size (~90 KB at B=1)
@@ -65,6 +66,11 @@ class ModelConfig:
     episodic_dropout: float = 0.5         # Episodic Anti-Shadowing dropout during training
     episodic_gate_init_bias: float = -2.0 # Neural-first init for episodic fusion gate
     delta_chunk_size: int = 32            # Chunk size for chunkwise_gated_delta_rule
+    use_ood_adaptive_gate: bool = False   # V5 Phase 2: causal surprise-gap EMA OOD gate calibration
+    ood_ema_rho: float = 0.96             # EMA retention (~17-byte half-life) for S_stat - S_epi
+    ood_gate_threshold: float = 1.4       # Bits of episodic advantage above which OOD shift triggers (0 in-domain tax!)
+    ood_gate_slope: float = 2.5           # Sigmoid sharpness for tau_t = sigmoid(slope * (ema_d - thr))
+    ood_neural_damp: float = 0.55         # Cooling factor on overconfident in-domain neural logits under extreme OOD
 
     vocab_size: int = 256
     d_model: int = 384
@@ -497,6 +503,120 @@ def get_v5_configs(scale: str = "small6") -> Dict[str, ModelConfig]:
             n_layers=nl,
             n_heads=nh,
         ),
+        # --- V5 Phase 2: Asymmetric OOD Gate Calibration + 2x2 Orthogonal Factor Controls ---
+        # Full V5 Phase 2 Flagship (BF16): Delta + Static + Online Episodic + Dual Anti-Shadowing + OOD Gate
+        "V5_Hippocampus_OOD_BF16": ModelConfig(
+            name="V5_Hippocampus_OOD_BF16",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # Full V5 Phase 2 Flagship (1.58-bit Slow Neocortex + Hippocampus + OOD Gate)
+        "V5_Hippocampus_OOD_BitNet": ModelConfig(
+            name="V5_Hippocampus_OOD_BitNet",
+            backbone_type="delta_ssm",
+            use_bitlinear=True,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # 2x2 Factor Control #1: V4 Additive GLA + Online Episodic + OOD Gate (isolates GLA vs Delta!)
+        "V5_GLA_Episodic_BF16": ModelConfig(
+            name="V5_GLA_Episodic_BF16",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # 2x2 Factor Control #2: Cross-Architecture Universality (RoPE Transformer + Online Episodic + OOD Gate!)
+        "V5_Transformer_Episodic_BF16": ModelConfig(
+            name="V5_Transformer_Episodic_BF16",
+            backbone_type="transformer",
+            use_bitlinear=False,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=2.84,
+        ),
+        # 2x2 Factor Control #3: Delta + Episodic WITHOUT EntropyFiLM / Surprise Gating on Delta eta & alpha
+        "V5_Abl_NoSurpriseGate_BF16": ModelConfig(
+            name="V5_Abl_NoSurpriseGate_BF16",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=False,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
     }
 
 
@@ -849,6 +969,7 @@ class EPBitNetModel(nn.Module):
                         max_seq_len=cfg.max_seq_len,
                         use_entropy_film=cfg.use_entropy_film,
                         ent_dim=blk_ent_dim,
+                        use_short_conv=cfg.use_short_conv,
                     )
                 )
             elif cfg.backbone_type == "linear_ssm":
@@ -928,6 +1049,21 @@ class EPBitNetModel(nn.Module):
         nn.init.normal_(self.byte_emb.weight, std=0.02)
         nn.init.normal_(self.lm_head.weight, std=0.02)
 
+    @staticmethod
+    def _causal_ema(d: torch.Tensor, rho: float) -> torch.Tensor:
+        """Exact vectorized strictly-causal EMA: ema_t = rho * ema_{t-1} + (1 - rho) * d_t, ema_{-1} = 0."""
+        T = d.size(1)
+        idx = torch.arange(T, device=d.device, dtype=torch.int64)
+        dt = idx.unsqueeze(1) - idx.unsqueeze(0)  # (T, T): t - s
+        tril = dt >= 0
+        dt_safe = dt.clamp(min=0).float()
+        w = torch.where(
+            tril,
+            (1.0 - rho) * torch.pow(torch.tensor(rho, device=d.device, dtype=torch.float32), dt_safe),
+            torch.zeros((T, T), device=d.device, dtype=torch.float32),
+        )
+        return torch.matmul(d.float(), w.transpose(0, 1))
+
     def needs_prior(self) -> bool:
         """Whether this model requires an external offline static statistical prior."""
         if not self.cfg.use_static_prior:
@@ -967,6 +1103,7 @@ class EPBitNetModel(nn.Module):
             "avg_patch_len": 1.0,
             "prior_gate_mean": 0.0,
             "episodic_gate_mean": 0.0,
+            "ood_tau_mean": 0.0,
             "active_compute_ratio": 1.0,
             "padded_compute_ratio": 1.0,
         }
@@ -976,18 +1113,21 @@ class EPBitNetModel(nn.Module):
         e_stat: Optional[torch.Tensor] = None
         e_epi: Optional[torch.Tensor] = None
         e_feat: Optional[torch.Tensor] = None
+        surprise_stat: Optional[torch.Tensor] = None
+        surprise_epi: Optional[torch.Tensor] = None
         surprise_curr: Optional[torch.Tensor] = None
 
         if self.has_static_signal:
             assert prior is not None, f"Model {self.cfg.name} requires a static statistical prior!"
-            log_p_next, entropy_next, surprise_curr = prior(x)
-            e_stat = prior.normalized_entropy_features(entropy_next, surprise_curr)
+            log_p_next, entropy_next, surprise_stat = prior(x)
+            e_stat = prior.normalized_entropy_features(entropy_next, surprise_stat)
+            surprise_curr = surprise_stat
 
         if self.episodic_prior is not None:
-            log_p_epi, epi_ent, epi_surp = self.episodic_prior(x)
-            e_epi = self.episodic_prior.normalized_entropy_features(epi_ent, epi_surp)
+            log_p_epi, epi_ent, surprise_epi = self.episodic_prior(x)
+            e_epi = self.episodic_prior.normalized_entropy_features(epi_ent, surprise_epi)
             if surprise_curr is None:
-                surprise_curr = epi_surp
+                surprise_curr = surprise_epi
 
         if e_stat is not None and e_epi is not None:
             novelty_gap = e_stat[..., 0] - e_epi[..., 0]
@@ -1111,35 +1251,92 @@ class EPBitNetModel(nn.Module):
         self._last_neural_logits: Optional[torch.Tensor] = None
 
         used_any_prior_residual = False
-        if self.prior_gate is not None and log_p_next is not None and e_feat is not None:
-            gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
-            lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
-            if self.training and self.cfg.prior_dropout > 0.0:
-                keep_prob = 1.0 - self.cfg.prior_dropout
-                drop_mask = (
-                    torch.rand((B, T, 1), device=logits.device, dtype=logits.dtype) < keep_prob
-                ).to(logits.dtype)
-                lam_eff = lam * drop_mask
-            else:
-                lam_eff = lam
-            logits = logits + (lam_eff * log_p_next.to(logits.dtype))
-            stats["prior_gate_mean"] = float(lam.detach().mean().item())
-            used_any_prior_residual = True
+        ood_tau: Optional[torch.Tensor] = None
+        if (
+            self.cfg.use_ood_adaptive_gate
+            and surprise_stat is not None
+            and surprise_epi is not None
+            and self.episodic_gate is not None
+        ):
+            # Strictly causal EMA of (S_stat - S_epi): negative in-domain (~ -1.8 bits), positive OOD (+2..+4 bits)
+            ema_d = self._causal_ema(surprise_stat - surprise_epi, self.cfg.ood_ema_rho)
+            ood_tau = torch.sigmoid(self.cfg.ood_gate_slope * (ema_d - self.cfg.ood_gate_threshold)).unsqueeze(-1)
+            stats["ood_tau_mean"] = float(ood_tau.detach().mean().item())
 
-        if self.episodic_gate is not None and log_p_epi is not None and e_feat is not None:
-            gate_in_epi = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
-            lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
+        if ood_tau is not None:
+            # Asymmetric OOD-Calibrated Tri-System Log-Opinion Pool:
+            # - In-domain (tau ~ 0): reduces exactly to V5 Anti-Shadowing (zero interference!)
+            # - Extreme OOD (tau -> 1): suppresses poisoned static prior, cools English neural logits,
+            #   and ramps OnlineEpisodicPrior weight cleanly toward 1.0!
+            base_neural_lp = F.log_softmax(neural_logits.float(), dim=-1).to(logits.dtype)
+            tau_cast = ood_tau.to(logits.dtype)
+            drop_epi_mask = None
             if self.training and self.cfg.episodic_dropout > 0.0:
                 keep_prob = 1.0 - self.cfg.episodic_dropout
-                drop_mask = (
+                drop_epi_mask = (
                     torch.rand((B, T, 1), device=logits.device, dtype=logits.dtype) < keep_prob
                 ).to(logits.dtype)
-                lam_epi_eff = lam_epi * drop_mask
+                tau_eff = tau_cast * drop_epi_mask
             else:
-                lam_epi_eff = lam_epi
-            logits = logits + (lam_epi_eff * log_p_epi.to(logits.dtype))
-            stats["episodic_gate_mean"] = float(lam_epi.detach().mean().item())
-            used_any_prior_residual = True
+                tau_eff = tau_cast
+
+            logits = (1.0 - self.cfg.ood_neural_damp * tau_eff) * base_neural_lp
+
+            if self.prior_gate is not None and log_p_next is not None and e_feat is not None:
+                gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+                lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
+                lam_ood = lam * (1.0 - tau_eff)
+                if self.training and self.cfg.prior_dropout > 0.0:
+                    keep_p = 1.0 - self.cfg.prior_dropout
+                    d_mask = (torch.rand((B, T, 1), device=logits.device, dtype=logits.dtype) < keep_p).to(logits.dtype)
+                    lam_eff = lam_ood * d_mask
+                else:
+                    lam_eff = lam_ood
+                logits = logits + lam_eff * log_p_next.to(logits.dtype)
+                stats["prior_gate_mean"] = float(lam_ood.detach().mean().item())
+                used_any_prior_residual = True
+
+            if self.episodic_gate is not None and log_p_epi is not None and e_feat is not None:
+                gate_in_epi = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+                lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
+                lam_epi_ood = lam_epi + tau_eff * (1.0 - lam_epi).clamp(min=0.0)
+                if drop_epi_mask is not None:
+                    lam_epi_eff = lam_epi_ood * drop_epi_mask
+                else:
+                    lam_epi_eff = lam_epi_ood
+                logits = logits + lam_epi_eff * log_p_epi.to(logits.dtype)
+                stats["episodic_gate_mean"] = float(lam_epi_ood.detach().mean().item())
+                used_any_prior_residual = True
+        else:
+            if self.prior_gate is not None and log_p_next is not None and e_feat is not None:
+                gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+                lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
+                if self.training and self.cfg.prior_dropout > 0.0:
+                    keep_prob = 1.0 - self.cfg.prior_dropout
+                    drop_mask = (
+                        torch.rand((B, T, 1), device=logits.device, dtype=logits.dtype) < keep_prob
+                    ).to(logits.dtype)
+                    lam_eff = lam * drop_mask
+                else:
+                    lam_eff = lam
+                logits = logits + (lam_eff * log_p_next.to(logits.dtype))
+                stats["prior_gate_mean"] = float(lam.detach().mean().item())
+                used_any_prior_residual = True
+
+            if self.episodic_gate is not None and log_p_epi is not None and e_feat is not None:
+                gate_in_epi = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+                lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
+                if self.training and self.cfg.episodic_dropout > 0.0:
+                    keep_prob = 1.0 - self.cfg.episodic_dropout
+                    drop_mask = (
+                        torch.rand((B, T, 1), device=logits.device, dtype=logits.dtype) < keep_prob
+                    ).to(logits.dtype)
+                    lam_epi_eff = lam_epi * drop_mask
+                else:
+                    lam_epi_eff = lam_epi
+                logits = logits + (lam_epi_eff * log_p_epi.to(logits.dtype))
+                stats["episodic_gate_mean"] = float(lam_epi.detach().mean().item())
+                used_any_prior_residual = True
 
         if used_any_prior_residual and self.training and self.cfg.aux_neural_loss_weight > 0.0:
             self._last_neural_logits = neural_logits
@@ -1163,6 +1360,7 @@ class EPBitNetModel(nn.Module):
             "prior_state": prior.init_step_state(batch_size, device) if (self.has_static_signal and prior is not None) else None,
             "episodic_state": self.episodic_prior.init_step_state(batch_size, device) if self.episodic_prior is not None else None,
             "block_states": [blk.init_state(batch_size, device, dtype) for blk in self.blocks],
+            "ood_ema_d": torch.zeros((batch_size,), dtype=torch.float32, device=device),
             "step_idx": 0,
             "last_active_t": torch.zeros((batch_size,), dtype=torch.int64, device=device),
             "active_count": 0,
@@ -1187,14 +1385,16 @@ class EPBitNetModel(nn.Module):
 
         log_p_next: Optional[torch.Tensor] = None
         log_p_epi: Optional[torch.Tensor] = None
+        surp_stat: Optional[torch.Tensor] = None
+        surp_epi: Optional[torch.Tensor] = None
         e_stat: Optional[torch.Tensor] = None
         e_epi: Optional[torch.Tensor] = None
         e_feat: Optional[torch.Tensor] = None
         if self.has_static_signal:
             assert prior is not None
-            log_p_next, _, _, e_stat = prior.step(x_t, state["prior_state"])
+            log_p_next, _, surp_stat, e_stat = prior.step(x_t, state["prior_state"])
         if self.episodic_prior is not None:
-            log_p_epi, _, _, e_epi = self.episodic_prior.step(x_t, state["episodic_state"])
+            log_p_epi, _, surp_epi, e_epi = self.episodic_prior.step(x_t, state["episodic_state"])
 
         if e_stat is not None and e_epi is not None:
             novelty_gap = e_stat[:, 0] - e_epi[:, 0]
@@ -1286,15 +1486,38 @@ class EPBitNetModel(nn.Module):
                 h, state["block_states"][i] = blk.step(h, state["block_states"][i], e_feat_t=film_e)
 
         h = self.final_norm(h)
-        logits = self.lm_head(h)
-        if self.prior_gate is not None and log_p_next is not None and e_feat is not None:
-            gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
-            lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
-            logits = logits + lam * log_p_next.to(logits.dtype)
-        if self.episodic_gate is not None and log_p_epi is not None and e_feat is not None:
-            gate_in_epi = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
-            lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
-            logits = logits + lam_epi * log_p_epi.to(logits.dtype)
+        neural_logits = self.lm_head(h)
+        if (
+            self.cfg.use_ood_adaptive_gate
+            and surp_stat is not None
+            and surp_epi is not None
+            and self.episodic_gate is not None
+        ):
+            rho = self.cfg.ood_ema_rho
+            ema_d = rho * state["ood_ema_d"] + (1.0 - rho) * (surp_stat - surp_epi)
+            state["ood_ema_d"] = ema_d
+            tau = torch.sigmoid(self.cfg.ood_gate_slope * (ema_d - self.cfg.ood_gate_threshold)).unsqueeze(-1).to(neural_logits.dtype)
+            base_neural_lp = F.log_softmax(neural_logits.float(), dim=-1).to(neural_logits.dtype)
+            logits = (1.0 - self.cfg.ood_neural_damp * tau) * base_neural_lp
+            if self.prior_gate is not None and log_p_next is not None and e_feat is not None:
+                gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+                lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in)) * (1.0 - tau)
+                logits = logits + lam * log_p_next.to(logits.dtype)
+            if self.episodic_gate is not None and log_p_epi is not None and e_feat is not None:
+                gate_in_epi = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+                lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
+                lam_epi_ood = lam_epi + tau * (1.0 - lam_epi).clamp(min=0.0)
+                logits = logits + lam_epi_ood * log_p_epi.to(logits.dtype)
+        else:
+            logits = neural_logits
+            if self.prior_gate is not None and log_p_next is not None and e_feat is not None:
+                gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+                lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
+                logits = logits + lam * log_p_next.to(logits.dtype)
+            if self.episodic_gate is not None and log_p_epi is not None and e_feat is not None:
+                gate_in_epi = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+                lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
+                logits = logits + lam_epi * log_p_epi.to(logits.dtype)
 
         state["step_idx"] = step_idx + 1
         return logits, state
