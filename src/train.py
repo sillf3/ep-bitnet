@@ -93,6 +93,7 @@ def evaluate_bpb(
     total_bytes = 0
     patch_lens = []
     gate_means = []
+    epi_gate_means = []
     active_ratios = []
     padded_ratios = []
 
@@ -111,6 +112,7 @@ def evaluate_bpb(
         total_bytes += int(y.numel())
         patch_lens.append(stats["avg_patch_len"])
         gate_means.append(stats["prior_gate_mean"])
+        epi_gate_means.append(stats.get("episodic_gate_mean", 0.0))
         active_ratios.append(stats.get("active_compute_ratio", 1.0))
         padded_ratios.append(stats.get("padded_compute_ratio", stats.get("active_compute_ratio", 1.0)))
 
@@ -125,6 +127,7 @@ def evaluate_bpb(
         "eval_bytes_per_sec": total_bytes / dt,
         "avg_patch_len": float(np.mean(patch_lens)) if patch_lens else 1.0,
         "prior_gate_mean": float(np.mean(gate_means)) if gate_means else 0.0,
+        "episodic_gate_mean": float(np.mean(epi_gate_means)) if epi_gate_means else 0.0,
         "active_compute_ratio": float(np.mean(active_ratios)) if active_ratios else 1.0,
         "padded_compute_ratio": float(np.mean(padded_ratios)) if padded_ratios else 1.0,
     }
@@ -539,6 +542,7 @@ def train_and_evaluate(
         "active_compute_ratio": round(test_metrics["active_compute_ratio"], 3),
         "padded_compute_ratio": round(test_metrics["padded_compute_ratio"], 3),
         "prior_gate_mean": round(test_metrics["prior_gate_mean"], 3),
+        "episodic_gate_mean": round(test_metrics.get("episodic_gate_mean", 0.0), 3),
         "train_bytes_per_sec": round(total_train_bytes / total_train_time, 1),
         "eval_bytes_per_sec": round(test_metrics["eval_bytes_per_sec"], 1),
         "total_train_time_s": round(total_train_time, 2),

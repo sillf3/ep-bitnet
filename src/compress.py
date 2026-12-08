@@ -172,7 +172,9 @@ def _initial_unigram_probs(prior, device: torch.device) -> np.ndarray:
         p = torch.exp(lp.float())
         p = p / p.sum()
         return p.cpu().numpy()
-    return torch.exp(prior.all_logp[0].float()).cpu().numpy()
+    if hasattr(prior, "all_logp"):
+        return torch.exp(prior.all_logp[0].float()).cpu().numpy()
+    return np.full(256, 1.0 / 256.0, dtype=np.float64)
 
 
 @torch.no_grad()

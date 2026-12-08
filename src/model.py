@@ -25,6 +25,7 @@ from .backbone import (
     SwiGLUFFN,
     TransformerBlock,
 )
+from .hippocampus import OnlineEpisodicPrior, SurpriseGatedDeltaBlock
 from .bitlinear import RMSNorm, make_linear
 from .chunking import (
     CausalPatcher,
@@ -54,6 +55,16 @@ class ModelConfig:
     mod_routing_mode: str = "entropy"     # "entropy" or "random" (V4 Random-MoD control)
     random_mod_rate: float = 0.50         # active fraction when mod_routing_mode == "random"
     mod_threshold: float = 0.0            # causal threshold on 0.5*(S_norm + H_norm)
+
+    # V5: Hippocampus (Complementary Learning Systems — Fast Episodic + Surprise-Gated Delta)
+    use_static_prior: bool = True         # False => zero offline prior (pure online/neural)
+    use_episodic_prior: bool = False      # Nonparametric O(1) OnlineEpisodicPrior
+    episodic_window: int = 2048           # O(1) rolling ring buffer window size (~90 KB at B=1)
+    episodic_decay: float = 0.998         # Per-byte exponential recency decay
+    use_episodic_residual: bool = False   # Learned Episodic Gate lam_epi * log P_epi
+    episodic_dropout: float = 0.5         # Episodic Anti-Shadowing dropout during training
+    episodic_gate_init_bias: float = -2.0 # Neural-first init for episodic fusion gate
+    delta_chunk_size: int = 32            # Chunk size for chunkwise_gated_delta_rule
 
     vocab_size: int = 256
     d_model: int = 384
@@ -342,6 +353,153 @@ def get_v4_configs(scale: str = "small6") -> Dict[str, ModelConfig]:
     }
 
 
+def get_v5_configs(scale: str = "small6") -> Dict[str, ModelConfig]:
+    """Return V5-Hippocampus Complementary Learning Systems (CLS) benchmark suite."""
+    if scale not in SCALE_PRESETS:
+        raise ValueError(f"Unknown scale '{scale}'. Choose from {list(SCALE_PRESETS.keys())}")
+    sp = SCALE_PRESETS[scale]
+    dm, nl, nh = sp["d_model"], sp["n_layers"], sp["n_heads"]
+
+    return {
+        # Pure neural Gated Delta Rule (no static or episodic prior — clean neural control)
+        "V5_DeltaSSM_Pure": ModelConfig(
+            name="V5_DeltaSSM_Pure",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=False,
+            use_prior_residual=False,
+            use_entropy_film=False,
+            use_episodic_prior=False,
+            use_episodic_residual=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # Gated Delta + V4 Static Prior (isolates upgrading GLA -> Delta on enwik8)
+        "V5_Delta_Flat_BF16": ModelConfig(
+            name="V5_Delta_Flat_BF16",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=False,
+            use_episodic_residual=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # Full V5-Hippocampus (BF16): Static 1.41MB + Online Episodic + Surprise-Gated Delta + Anti-Shadowing
+        "V5_Hippocampus_BF16": ModelConfig(
+            name="V5_Hippocampus_BF16",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # Full V5-Hippocampus (1.58-bit Slow Neocortex + Fast Delta Hippocampus + Online Episodic)
+        "V5_Hippocampus_BitNet": ModelConfig(
+            name="V5_Hippocampus_BitNet",
+            backbone_type="delta_ssm",
+            use_bitlinear=True,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # Zero-Offline-Prior Hippocampus (Online Episodic + Surprise-Gated Delta, 0 MB static table!)
+        "V5_Hippocampus_ZeroStatic": ModelConfig(
+            name="V5_Hippocampus_ZeroStatic",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=False,
+            use_prior_residual=False,
+            aux_neural_loss_weight=0.5,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # Zero-Offline-Prior 1.58-bit Hippocampus (for synthetic MQAR / ultra-compact OOD)
+        "V5_Hippocampus_ZeroStatic_BitNet": ModelConfig(
+            name="V5_Hippocampus_ZeroStatic_BitNet",
+            backbone_type="delta_ssm",
+            use_bitlinear=True,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=False,
+            use_prior_residual=False,
+            aux_neural_loss_weight=0.5,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+        # Ablation: Naive Episodic Crutch (no episodic_dropout, no aux_loss, b0=0) -> tests Episodic Shadowing!
+        "V5_Abl_NaiveEpisodic": ModelConfig(
+            name="V5_Abl_NaiveEpisodic",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.0,
+            aux_neural_loss_weight=0.0,
+            prior_gate_init_bias=0.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.0,
+            episodic_gate_init_bias=0.0,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+        ),
+    }
+
+
 def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
     """Return all V1-V4 matched-parameter configs at scale in {small, small6, base, large}."""
     if scale not in SCALE_PRESETS:
@@ -573,6 +731,7 @@ def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
         ),
     }
     cfgs.update(get_v4_configs(scale))
+    cfgs.update(get_v5_configs(scale))
     return cfgs
 
 
@@ -615,8 +774,20 @@ class EPBitNetModel(nn.Module):
         emb_dim = cfg.d_local if self.is_hierarchical else cfg.d_model
         self.byte_emb = nn.Embedding(cfg.vocab_size, emb_dim)
 
+        self.episodic_prior = (
+            OnlineEpisodicPrior(window=cfg.episodic_window, decay=cfg.episodic_decay)
+            if cfg.use_episodic_prior
+            else None
+        )
+        self.has_static_signal = self.needs_prior()
+        self.has_episodic_signal = bool(cfg.use_episodic_prior)
+        if self.has_static_signal and self.has_episodic_signal:
+            self.base_ent_dim = 6
+        else:
+            self.base_ent_dim = 3
+
         if cfg.use_entropy_film:
-            self.ent_in_proj = nn.Linear(3, emb_dim)
+            self.ent_in_proj = nn.Linear(self.base_ent_dim, emb_dim)
             nn.init.zeros_(self.ent_in_proj.weight)
             nn.init.zeros_(self.ent_in_proj.bias)
         else:
@@ -664,11 +835,11 @@ class EPBitNetModel(nn.Module):
             self.local_decoder = None
 
         main_ffn = cfg.ffn_hidden(cfg.d_model)
-        self.mid_ent_dim = 4 if (cfg.use_entropy_mod and cfg.use_mod_delta_t) else 3
+        self.mid_ent_dim = (self.base_ent_dim + 1) if (cfg.use_entropy_mod and cfg.use_mod_delta_t) else self.base_ent_dim
         blocks = []
         for idx in range(cfg.n_layers):
             is_mid_mod = cfg.use_entropy_mod and (0 < idx < cfg.n_layers - 1)
-            blk_ent_dim = self.mid_ent_dim if is_mid_mod else 3
+            blk_ent_dim = self.mid_ent_dim if is_mid_mod else self.base_ent_dim
             if cfg.backbone_type == "transformer":
                 blocks.append(
                     TransformerBlock(
@@ -693,6 +864,19 @@ class EPBitNetModel(nn.Module):
                         single_norm=cfg.single_norm,
                     )
                 )
+            elif cfg.backbone_type == "delta_ssm":
+                blocks.append(
+                    SurpriseGatedDeltaBlock(
+                        dim=cfg.d_model,
+                        n_heads=cfg.n_heads,
+                        ffn_hidden=main_ffn,
+                        use_bitlinear=cfg.use_bitlinear,
+                        use_entropy_film=cfg.use_entropy_film,
+                        ent_dim=blk_ent_dim,
+                        chunk_size=cfg.delta_chunk_size,
+                        single_norm=cfg.single_norm,
+                    )
+                )
             else:
                 raise ValueError(f"Unknown backbone_type: {cfg.backbone_type}")
         self.blocks = nn.ModuleList(blocks)
@@ -703,7 +887,7 @@ class EPBitNetModel(nn.Module):
 
         if cfg.use_prior_residual:
             self.prior_gate = nn.Sequential(
-                nn.Linear(out_dim + 3, 32),
+                nn.Linear(out_dim + self.base_ent_dim, 32),
                 nn.SiLU(),
                 nn.Linear(32, 1),
             )
@@ -711,6 +895,18 @@ class EPBitNetModel(nn.Module):
             nn.init.constant_(self.prior_gate[-1].bias, cfg.prior_gate_init_bias)
         else:
             self.prior_gate = None
+
+        if cfg.use_episodic_residual:
+            assert cfg.use_episodic_prior, "use_episodic_residual requires use_episodic_prior=True"
+            self.episodic_gate = nn.Sequential(
+                nn.Linear(out_dim + self.base_ent_dim, 32),
+                nn.SiLU(),
+                nn.Linear(32, 1),
+            )
+            nn.init.zeros_(self.episodic_gate[-1].weight)
+            nn.init.constant_(self.episodic_gate[-1].bias, cfg.episodic_gate_init_bias)
+        else:
+            self.episodic_gate = None
 
         if cfg.use_entropy_mod:
             assert not self.is_hierarchical and cfg.n_layers >= 3, (
@@ -733,6 +929,9 @@ class EPBitNetModel(nn.Module):
         nn.init.normal_(self.lm_head.weight, std=0.02)
 
     def needs_prior(self) -> bool:
+        """Whether this model requires an external offline static statistical prior."""
+        if not self.cfg.use_static_prior:
+            return False
         return (
             self.cfg.chunk_mode == "entropy"
             or self.cfg.use_prior_residual
@@ -767,18 +966,36 @@ class EPBitNetModel(nn.Module):
         stats: Dict[str, float] = {
             "avg_patch_len": 1.0,
             "prior_gate_mean": 0.0,
+            "episodic_gate_mean": 0.0,
             "active_compute_ratio": 1.0,
             "padded_compute_ratio": 1.0,
         }
 
         log_p_next: Optional[torch.Tensor] = None
+        log_p_epi: Optional[torch.Tensor] = None
+        e_stat: Optional[torch.Tensor] = None
+        e_epi: Optional[torch.Tensor] = None
         e_feat: Optional[torch.Tensor] = None
         surprise_curr: Optional[torch.Tensor] = None
 
-        if self.needs_prior():
-            assert prior is not None, f"Model {self.cfg.name} requires a statistical prior!"
+        if self.has_static_signal:
+            assert prior is not None, f"Model {self.cfg.name} requires a static statistical prior!"
             log_p_next, entropy_next, surprise_curr = prior(x)
-            e_feat = prior.normalized_entropy_features(entropy_next, surprise_curr)
+            e_stat = prior.normalized_entropy_features(entropy_next, surprise_curr)
+
+        if self.episodic_prior is not None:
+            log_p_epi, epi_ent, epi_surp = self.episodic_prior(x)
+            e_epi = self.episodic_prior.normalized_entropy_features(epi_ent, epi_surp)
+            if surprise_curr is None:
+                surprise_curr = epi_surp
+
+        if e_stat is not None and e_epi is not None:
+            novelty_gap = e_stat[..., 0] - e_epi[..., 0]
+            e_feat = torch.cat([e_stat, e_epi[..., :2], novelty_gap.unsqueeze(-1)], dim=-1)
+        elif e_stat is not None:
+            e_feat = e_stat
+        elif e_epi is not None:
+            e_feat = e_epi
 
         h = self.byte_emb(x)
         if self.ent_in_proj is not None and e_feat is not None:
@@ -893,6 +1110,7 @@ class EPBitNetModel(nn.Module):
         logits = neural_logits
         self._last_neural_logits: Optional[torch.Tensor] = None
 
+        used_any_prior_residual = False
         if self.prior_gate is not None and log_p_next is not None and e_feat is not None:
             gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
             lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
@@ -904,10 +1122,27 @@ class EPBitNetModel(nn.Module):
                 lam_eff = lam * drop_mask
             else:
                 lam_eff = lam
-            logits = neural_logits + (lam_eff * log_p_next.to(logits.dtype))
+            logits = logits + (lam_eff * log_p_next.to(logits.dtype))
             stats["prior_gate_mean"] = float(lam.detach().mean().item())
-            if self.training and self.cfg.aux_neural_loss_weight > 0.0:
-                self._last_neural_logits = neural_logits
+            used_any_prior_residual = True
+
+        if self.episodic_gate is not None and log_p_epi is not None and e_feat is not None:
+            gate_in_epi = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+            lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
+            if self.training and self.cfg.episodic_dropout > 0.0:
+                keep_prob = 1.0 - self.cfg.episodic_dropout
+                drop_mask = (
+                    torch.rand((B, T, 1), device=logits.device, dtype=logits.dtype) < keep_prob
+                ).to(logits.dtype)
+                lam_epi_eff = lam_epi * drop_mask
+            else:
+                lam_epi_eff = lam_epi
+            logits = logits + (lam_epi_eff * log_p_epi.to(logits.dtype))
+            stats["episodic_gate_mean"] = float(lam_epi.detach().mean().item())
+            used_any_prior_residual = True
+
+        if used_any_prior_residual and self.training and self.cfg.aux_neural_loss_weight > 0.0:
+            self._last_neural_logits = neural_logits
 
         return logits, stats
 
@@ -925,7 +1160,8 @@ class EPBitNetModel(nn.Module):
     ) -> dict:
         assert not self.is_hierarchical, "forward_step supports flat & Entropy-MoD models (V2-V4)."
         return {
-            "prior_state": prior.init_step_state(batch_size, device) if (self.needs_prior() and prior is not None) else None,
+            "prior_state": prior.init_step_state(batch_size, device) if (self.has_static_signal and prior is not None) else None,
+            "episodic_state": self.episodic_prior.init_step_state(batch_size, device) if self.episodic_prior is not None else None,
             "block_states": [blk.init_state(batch_size, device, dtype) for blk in self.blocks],
             "step_idx": 0,
             "last_active_t": torch.zeros((batch_size,), dtype=torch.int64, device=device),
@@ -950,10 +1186,23 @@ class EPBitNetModel(nn.Module):
         step_idx = int(state["step_idx"])
 
         log_p_next: Optional[torch.Tensor] = None
+        log_p_epi: Optional[torch.Tensor] = None
+        e_stat: Optional[torch.Tensor] = None
+        e_epi: Optional[torch.Tensor] = None
         e_feat: Optional[torch.Tensor] = None
-        if self.needs_prior():
+        if self.has_static_signal:
             assert prior is not None
-            log_p_next, _, _, e_feat = prior.step(x_t, state["prior_state"])
+            log_p_next, _, _, e_stat = prior.step(x_t, state["prior_state"])
+        if self.episodic_prior is not None:
+            log_p_epi, _, _, e_epi = self.episodic_prior.step(x_t, state["episodic_state"])
+
+        if e_stat is not None and e_epi is not None:
+            novelty_gap = e_stat[:, 0] - e_epi[:, 0]
+            e_feat = torch.cat([e_stat, e_epi[:, :2], novelty_gap.unsqueeze(-1)], dim=-1)
+        elif e_stat is not None:
+            e_feat = e_stat
+        elif e_epi is not None:
+            e_feat = e_epi
 
         h = self.byte_emb(x_t)
         if self.ent_in_proj is not None and e_feat is not None:
@@ -1042,6 +1291,10 @@ class EPBitNetModel(nn.Module):
             gate_in = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
             lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
             logits = logits + lam * log_p_next.to(logits.dtype)
+        if self.episodic_gate is not None and log_p_epi is not None and e_feat is not None:
+            gate_in_epi = torch.cat([h, e_feat.to(h.dtype)], dim=-1)
+            lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
+            logits = logits + lam_epi * log_p_epi.to(logits.dtype)
 
         state["step_idx"] = step_idx + 1
         return logits, state

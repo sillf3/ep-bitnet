@@ -1,0 +1,127 @@
+{
+  "V4_B0_Transformer": {
+    "params_m": 2.01696,
+    "packed_mb": 3.8470458984375,
+    "train_s": 40.9,
+    "L256_cross": {
+      "acc": 6.58,
+      "val_bpb": 5.6573
+    },
+    "L256_overwrite50": {
+      "acc": 4.64,
+      "val_bpb": 5.7612
+    },
+    "L512_cross_2x": {
+      "acc": 5.95,
+      "val_bpb": 5.8555
+    },
+    "L1024_cross_4x": {
+      "acc": 4.82,
+      "val_bpb": 5.9755
+    },
+    "L512_verbatim": {
+      "acc": 5.12,
+      "val_bpb": 6.0235
+    }
+  },
+  "V4_B1_LinearSSM": {
+    "params_m": 2.027168,
+    "packed_mb": 3.86651611328125,
+    "train_s": 87.0,
+    "L256_cross": {
+      "acc": 1.51,
+      "val_bpb": 6.0003
+    },
+    "L256_overwrite50": {
+      "acc": 1.68,
+      "val_bpb": 5.9997
+    },
+    "L512_cross_2x": {
+      "acc": 1.58,
+      "val_bpb": 6.0002
+    },
+    "L1024_cross_4x": {
+      "acc": 1.89,
+      "val_bpb": 6.0007
+    },
+    "L512_verbatim": {
+      "acc": 1.17,
+      "val_bpb": 6.0011
+    }
+  },
+  "V5_DeltaSSM_Pure": {
+    "params_m": 2.027168,
+    "packed_mb": 3.86651611328125,
+    "train_s": 179.2,
+    "L256_cross": {
+      "acc": 99.98,
+      "val_bpb": 0.0004
+    },
+    "L256_overwrite50": {
+      "acc": 99.99,
+      "val_bpb": 0.001
+    },
+    "L512_cross_2x": {
+      "acc": 100.0,
+      "val_bpb": 0.0003
+    },
+    "L1024_cross_4x": {
+      "acc": 100.0,
+      "val_bpb": 0.0001
+    },
+    "L512_verbatim": {
+      "acc": 6.47,
+      "val_bpb": 5.9383
+    }
+  },
+  "V5_Hippocampus_BF16": {
+    "params_m": 2.087105,
+    "packed_mb": 3.980836868286133,
+    "train_s": 222.6,
+    "L256_cross": {
+      "acc": 99.98,
+      "val_bpb": 0.0013
+    },
+    "L256_overwrite50": {
+      "acc": 99.67,
+      "val_bpb": 0.0143
+    },
+    "L512_cross_2x": {
+      "acc": 99.89,
+      "val_bpb": 0.005
+    },
+    "L1024_cross_4x": {
+      "acc": 99.74,
+      "val_bpb": 0.0197
+    },
+    "L512_verbatim": {
+      "acc": 3.8,
+      "val_bpb": 5.952
+    }
+  },
+  "V5_Hippocampus_BitNet": {
+    "params_m": 2.089921,
+    "packed_mb": 0.6921466583251954,
+    "train_s": 301.1,
+    "L256_cross": {
+      "acc": 99.76,
+      "val_bpb": 0.0127
+    },
+    "L256_overwrite50": {
+      "acc": 98.8,
+      "val_bpb": 0.0623
+    },
+    "L512_cross_2x": {
+      "acc": 99.54,
+      "val_bpb": 0.0245
+    },
+    "L1024_cross_4x": {
+      "acc": 98.7,
+      "val_bpb": 0.0454
+    },
+    "L512_verbatim": {
+      "acc": 19.31,
+      "val_bpb": 5.6162
+    }
+  }
+}
