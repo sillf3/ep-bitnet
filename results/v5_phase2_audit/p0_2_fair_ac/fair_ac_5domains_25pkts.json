@@ -1,0 +1,267 @@
+{
+  "enwik8_test": {
+    "n_packets": 5,
+    "pkt_bytes": 1024,
+    "offsets": [
+      0,
+      1249744,
+      2499488,
+      3749232,
+      4998976
+    ],
+    "summary": {
+      "gzip_9": {
+        "mean": 4.3469,
+        "std": 0.2786
+      },
+      "bzip2_9": {
+        "mean": 4.7656,
+        "std": 0.3634
+      },
+      "lzma_9": {
+        "mean": 5.1063,
+        "std": 0.1892
+      },
+      "zstd_19_cold": {
+        "mean": 4.4125,
+        "std": 0.2697
+      },
+      "zstd_19_dict1p4MB": {
+        "mean": 2.6969,
+        "std": 0.0748
+      },
+      "Static_Prior_1p41MB": {
+        "mean": 2.2328,
+        "std": 0.1776
+      },
+      "Online_Episodic_90KB": {
+        "mean": 4.5844,
+        "std": 0.3067
+      },
+      "V5_Transformer_Episodic_12M": {
+        "mean": 1.4984,
+        "std": 0.1225
+      },
+      "V5_Hippocampus_OOD_BF16_12M": {
+        "mean": 1.4578,
+        "std": 0.1092
+      },
+      "V5_Hippocampus_OOD_BitNet_4p41MB": {
+        "mean": 1.5078,
+        "std": 0.1073
+      }
+    }
+  },
+  "python_code": {
+    "n_packets": 5,
+    "pkt_bytes": 1024,
+    "offsets": [
+      0,
+      39536,
+      79072,
+      118608,
+      158144
+    ],
+    "summary": {
+      "gzip_9": {
+        "mean": 3.2297,
+        "std": 0.7691
+      },
+      "bzip2_9": {
+        "mean": 3.7406,
+        "std": 0.786
+      },
+      "lzma_9": {
+        "mean": 3.8875,
+        "std": 0.861
+      },
+      "zstd_19_cold": {
+        "mean": 3.3156,
+        "std": 0.7983
+      },
+      "zstd_19_dict1p4MB": {
+        "mean": 2.9781,
+        "std": 0.5925
+      },
+      "Static_Prior_1p41MB": {
+        "mean": 4.5922,
+        "std": 0.2997
+      },
+      "Online_Episodic_90KB": {
+        "mean": 3.3734,
+        "std": 0.8525
+      },
+      "V5_Transformer_Episodic_12M": {
+        "mean": 2.5562,
+        "std": 0.4161
+      },
+      "V5_Hippocampus_OOD_BF16_12M": {
+        "mean": 2.575,
+        "std": 0.4634
+      },
+      "V5_Hippocampus_OOD_BitNet_4p41MB": {
+        "mean": 2.6188,
+        "std": 0.4698
+      }
+    }
+  },
+  "json_logs": {
+    "n_packets": 5,
+    "pkt_bytes": 1024,
+    "offsets": [
+      0,
+      14762,
+      29524,
+      44286,
+      59049
+    ],
+    "summary": {
+      "gzip_9": {
+        "mean": 2.9016,
+        "std": 0.7832
+      },
+      "bzip2_9": {
+        "mean": 3.2844,
+        "std": 0.7948
+      },
+      "lzma_9": {
+        "mean": 3.45,
+        "std": 0.8765
+      },
+      "zstd_19_cold": {
+        "mean": 2.9797,
+        "std": 0.8797
+      },
+      "zstd_19_dict1p4MB": {
+        "mean": 2.7656,
+        "std": 0.695
+      },
+      "Static_Prior_1p41MB": {
+        "mean": 6.0313,
+        "std": 0.4273
+      },
+      "Online_Episodic_90KB": {
+        "mean": 3.0313,
+        "std": 0.8505
+      },
+      "V5_Transformer_Episodic_12M": {
+        "mean": 2.8344,
+        "std": 0.6912
+      },
+      "V5_Hippocampus_OOD_BF16_12M": {
+        "mean": 2.8672,
+        "std": 0.7031
+      },
+      "V5_Hippocampus_OOD_BitNet_4p41MB": {
+        "mean": 2.9453,
+        "std": 0.6879
+      }
+    }
+  },
+  "chinese_utf8": {
+    "n_packets": 5,
+    "pkt_bytes": 1024,
+    "offsets": [
+      0,
+      3574,
+      7149,
+      10723,
+      14298
+    ],
+    "summary": {
+      "gzip_9": {
+        "mean": 5.4219,
+        "std": 0.4895
+      },
+      "bzip2_9": {
+        "mean": 6.0031,
+        "std": 0.5092
+      },
+      "lzma_9": {
+        "mean": 5.7188,
+        "std": 0.5853
+      },
+      "zstd_19_cold": {
+        "mean": 5.5406,
+        "std": 0.5498
+      },
+      "zstd_19_dict1p4MB": {
+        "mean": 5.4,
+        "std": 0.5554
+      },
+      "Static_Prior_1p41MB": {
+        "mean": 6.575,
+        "std": 0.1903
+      },
+      "Online_Episodic_90KB": {
+        "mean": 5.6625,
+        "std": 0.4873
+      },
+      "V5_Transformer_Episodic_12M": {
+        "mean": 4.5844,
+        "std": 0.3412
+      },
+      "V5_Hippocampus_OOD_BF16_12M": {
+        "mean": 4.7156,
+        "std": 0.3893
+      },
+      "V5_Hippocampus_OOD_BitNet_4p41MB": {
+        "mean": 4.6906,
+        "std": 0.3846
+      }
+    }
+  },
+  "latex_paper": {
+    "n_packets": 5,
+    "pkt_bytes": 1024,
+    "offsets": [
+      0,
+      9130,
+      18261,
+      27392,
+      36523
+    ],
+    "summary": {
+      "gzip_9": {
+        "mean": 4.6594,
+        "std": 0.3001
+      },
+      "bzip2_9": {
+        "mean": 5.2172,
+        "std": 0.2975
+      },
+      "lzma_9": {
+        "mean": 5.3063,
+        "std": 0.3814
+      },
+      "zstd_19_cold": {
+        "mean": 4.7828,
+        "std": 0.3047
+      },
+      "zstd_19_dict1p4MB": {
+        "mean": 4.0703,
+        "std": 0.2412
+      },
+      "Static_Prior_1p41MB": {
+        "mean": 4.9734,
+        "std": 0.499
+      },
+      "Online_Episodic_90KB": {
+        "mean": 5.0,
+        "std": 0.3527
+      },
+      "V5_Transformer_Episodic_12M": {
+        "mean": 3.4078,
+        "std": 0.1579
+      },
+      "V5_Hippocampus_OOD_BF16_12M": {
+        "mean": 3.35,
+        "std": 0.1537
+      },
+      "V5_Hippocampus_OOD_BitNet_4p41MB": {
+        "mean": 3.3906,
+        "std": 0.1647
+      }
+    }
+  }
+}

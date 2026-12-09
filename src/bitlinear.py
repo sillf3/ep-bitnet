@@ -70,7 +70,21 @@ class BitLinear(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x_n = self.norm(x)
         x_q = _ActQuantInt8STE.apply(x_n, self.eps)
-        w_q = _WeightQuantTernarySTE.apply(self.weight, self.eps)
+        if not self.training:
+            ver = self.weight._version
+            cached = getattr(self, "_cached_wq", None)
+            if cached is None or getattr(self, "_cached_wq_ver", -1) != ver or cached.device != self.weight.device:
+                with torch.no_grad():
+                    gamma = self.weight.abs().mean().clamp(min=self.eps)
+                    cached = torch.clamp(torch.round(self.weight / gamma), -1.0, 1.0) * gamma
+                    self._cached_wq = cached
+                    self._cached_wq_ver = ver
+            w_q = cached
+        else:
+            if getattr(self, "_cached_wq", None) is not None:
+                self._cached_wq = None
+                self._cached_wq_ver = -1
+            w_q = _WeightQuantTernarySTE.apply(self.weight, self.eps)
         return F.linear(x_q, w_q.to(x_q.dtype), self.bias.to(x_q.dtype) if self.bias is not None else None)
 
 

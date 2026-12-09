@@ -254,11 +254,14 @@ def compress_and_verify_lossless(
     ctx_window: int = 256,
     use_streaming: bool = True,
     max_stream_len: Optional[int] = None,
+    keep_episodic_on_reset: bool = True,
 ) -> dict:
     """Bit-exact lossless compress -> decompress verification (uses true O(1) forward_step when supported).
 
-    If max_stream_len is set (e.g. 512 for RoPE Transformer trained at L=512), resets inference
-    state cleanly every max_stream_len bytes to avoid unfair RoPE OOD extrapolation.
+    If max_stream_len is set (e.g. 512 for RoPE Transformer trained at L=512), resets the Transformer
+    KV-cache cleanly every max_stream_len bytes to avoid unfair RoPE OOD extrapolation. When
+    keep_episodic_on_reset=True, preserves OnlineEpisodicPrior & OOD EMA state across KV resets so
+    Transformers receive the exact same persistent online hippocampus window as O(1) SSMs.
     """
     model.eval()
     data = list(raw_bytes)
@@ -268,6 +271,17 @@ def compress_and_verify_lossless(
         and not model.is_hierarchical
         and (not model.needs_prior() or hasattr(prior, "step"))
     )
+
+    def _reset_state(old_st: dict) -> dict:
+        new_st = model.init_inference_state(1, device, dtype, prior=prior)
+        if keep_episodic_on_reset:
+            if old_st.get("episodic_state") is not None:
+                new_st["episodic_state"] = old_st["episodic_state"]
+            if old_st.get("prior_state") is not None:
+                new_st["prior_state"] = old_st["prior_state"]
+            if "ood_ema_d" in old_st:
+                new_st["ood_ema_d"] = old_st["ood_ema_d"]
+        return new_st
 
     if can_stream:
         init_p = _initial_unigram_probs(prior if model.needs_prior() else None, device)
@@ -279,8 +293,9 @@ def compress_and_verify_lossless(
         probs = init_p
         for idx, sym in enumerate(data):
             if max_stream_len is not None and idx > 0 and (idx % max_stream_len) == 0:
-                st = model.init_inference_state(1, device, dtype, prior=prior)
-                probs = init_p
+                st = _reset_state(st)
+                if not keep_episodic_on_reset:
+                    probs = init_p
             enc.encode_symbol(probs_to_cdf(probs), sym)
             logits, st = model.forward_step(
                 torch.tensor([sym], dtype=torch.long, device=device), st, prior=prior
@@ -296,8 +311,9 @@ def compress_and_verify_lossless(
         reconstructed: List[int] = []
         for idx in range(n):
             if max_stream_len is not None and idx > 0 and (idx % max_stream_len) == 0:
-                st = model.init_inference_state(1, device, dtype, prior=prior)
-                probs = init_p
+                st = _reset_state(st)
+                if not keep_episodic_on_reset:
+                    probs = init_p
             sym = dec.decode_symbol(probs_to_cdf(probs))
             reconstructed.append(sym)
             logits, st = model.forward_step(
