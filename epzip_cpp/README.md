@@ -18,7 +18,7 @@ Five exact-parity `BitLinear` GEMV backends are built into `bitlinear_kernels.hp
 
 Additional CPU optimizations:
 - **Fused QKV & GateUp** projections (single `int8` activation quantization per block).
-- **O(1) Lazy Hash-Chained Ring Buffer** for `OnlineEpisodicPrior` (`~2.8 us/byte`, exact match to PyTorch dense ring buffer across wrap-around).
+- **O(1) Lazy Hash-Chained Ring Buffer** for `OnlineEpisodicPrior` (`~1.7 us/byte`, `< 1%` total runtime, exact match to PyTorch dense ring buffer across wrap-around).
 - **16-wide AVX-512 / 8-wide AVX2 IEEE-accurate `exp`/`SiLU`/`Sigmoid`/`SwiGLU`** (`< 1.5e-7` relative error).
 - **Exact 32-bit integer streaming Arithmetic Coder** matching `src/compress.py`.
 
@@ -42,3 +42,21 @@ g++ -O3 -march=native -fopenmp -std=c++20 -Wall -Wextra -Wno-unused-parameter \
 # 4. Run full 5-gate automated acceptance suite
 python epzip_cpp/verify_and_bench_epzip.py
 ```
+
+## Verified Acceptance Highlights (AMD Ryzen Zen 5, 12M Flagship `5.813 MB`)
+
+Full 5-gate acceptance report: [`results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md`](../results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md)
+
+| Engine / Backend (12M `V5_Hippocampus_OOD_BitNet`, 100% Bit-Exact) | Encode Throughput | Decode Throughput | vs. C++ AVX-512 FP32 | vs. PyTorch CPU | vs. PyTorch GPU Loop |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| PyTorch CUDA (RTX 5070 Python loop) | `55.3 B/s` | `55.3 B/s` | `0.05x` | `0.50x` | `1.0x` |
+| PyTorch CPU (Python loop) | `111.0 B/s` | `109.9 B/s` | `0.10x` | `1.0x` | `2.0x` |
+| C++ `FP32_SIMD` (1 core, AVX-512 FMA) | `1,090.1 B/s` | `1,103.9 B/s` | `1.00x` | `9.8x` | `19.7x` |
+| C++ 2-bit `AVX2_VPSIGNB` (1 core, mul-free) | `4,040.8 B/s` | `4,025.2 B/s` | `3.71x` | `36.4x` | `73.1x` |
+| C++ 2-bit `AVX2_TMAC_LUT` (1 core, T-MAC) | `4,355.4 B/s` | `4,382.3 B/s` | `4.00x` | `39.2x` | `78.8x` |
+| **C++ 2-bit `AVX512_VNNI` (1 core)** | **`5,549–5,835 B/s`** | **`5,636–5,852 B/s`** | **`5.09x–5.22x`** | **`50.0x–52.6x`** | **`100.3x–105.5x`** |
+| **C++ 2-bit `AVX512_VNNI` (16-stream parallel)** | **`43,913.5 B/s`** | **`42,729.8 B/s`** | **`9.35x`** | **`396x`** | **`794x`** |
+
+- **Exact Kernel Parity**: `0.00e+00` error across all 2-bit SIMD backends (`AVX2_VPSIGNB`, `AVX2_TMAC_LUT`, `AVX512_VNNI`) vs. `SCALAR_TERNARY`.
+- **End-to-End Parity (`L=2,500 > W=2,048` wrap-around)**: `7.63e-06` initial error, `3.5e-04` BPB diff vs. PyTorch CPU.
+- **64 KB Real `enwik8` Stress Test**: `65,536 B -> 12,359 B` (**`1.509 BPB`** vs. `zstd -19` `2.887 BPB`, **47.7% smaller**), **100% SHA-256 bit-exact**.

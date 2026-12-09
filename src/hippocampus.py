@@ -169,6 +169,8 @@ class OnlineEpisodicPrior(nn.Module):
         log_p_next = torch.log(probs.clamp(min=1e-12))
         log_p_next = torch.log_softmax(log_p_next, dim=-1)
         p_norm = torch.exp(log_p_next)
+        # Note (V5 checkpoint parity): unary `-` binds outside `.clamp(0, 8)`, yielding 0.0 for trained V5 weights
+        # (matched identically by epzip_cpp/priors_and_ac.hpp for 7.6e-6 parity). Wrap `(-(p_norm * ...)).clamp(...)` for V6 retraining.
         entropy_next = -(p_norm * (log_p_next / LN2)).sum(dim=-1).clamp(min=0.0, max=8.0)
 
         # Strictly causal surprise of current byte x_t scored by P_epi(x_t | x_{<t})
@@ -276,6 +278,8 @@ class OnlineEpisodicPrior(nn.Module):
 
         log_p_next = torch.log_softmax(torch.log(probs.clamp(min=1e-12)), dim=-1)
         p_norm = torch.exp(log_p_next)
+        # Note (V5 checkpoint parity): unary `-` binds outside `.clamp(0, 8)`, yielding 0.0 for trained V5 weights
+        # (matched identically by epzip_cpp/priors_and_ac.hpp for 7.6e-6 parity). Wrap `(-(p_norm * ...)).clamp(...)` for V6 retraining.
         entropy_next = -(p_norm * (log_p_next / LN2)).sum(dim=-1).clamp(min=0.0, max=8.0)
 
         s_norm = (surprise_curr - 4.0) / 2.5

@@ -1,3 +1,32 @@
+# EP-BitNet v5-Hippocampus & `epzip`: Complementary Learning Systems for 1.58-Bit $O(1)$ Byte LMs (`v5-hippocampus` Branch)
+
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](https://pytorch.org/)
+[![C++20 AVX2/AVX-512](https://img.shields.io/badge/Native%20CPU-C%2B%2B20%20AVX2%2FT--MAC%2FAVX--512-00599C.svg)](epzip_cpp/README.md)
+[![Causality Tested](https://img.shields.io/badge/Causality%20%26%20O(1)%20Step-All%20V1--V5%20(0.0%20Leak)-brightgreen.svg)](tests/test_v5.py)
+[![Real 2-Bit Engine](https://img.shields.io/badge/epzip%20Speedup-9.35x%20vs%20C%2B%2B%20FP32%20%7C%20794x%20vs%20PyTorch-red.svg)](results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md)
+
+> **Branch Note:** This is the active **`v5-hippocampus`** full-stack branch (Algorithm + Reviewer-Proof Audit + Native C++20 2-Bit CPU Engine `epzip`). The published V4 technical report snapshot remains cleanly preserved on `main`.
+>
+> 📋 **Unified V5 Master Report (Phase 1 + Phase 2 + Audit P0-1..P0-4 + Native CPU `epzip`)**: [`results/V5_MASTER_REPORT.md`](results/V5_MASTER_REPORT.md)  
+> ⚡ **Native C++20 CPU Engine (`epzip`) Docs & 5-Gate Acceptance Report**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | [`results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md`](results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md)
+
+## 🚀 V5-Hippocampus + Native `epzip` Highlights (Algorithm × Systems Full-Stack)
+
+1. **$O(1)$ Hippocampus Beats $O(N)$ Transformer on Full 5 MB `enwik8` & 412× Smaller State at 16K:**  
+   Coupling a **1.58-bit slow neocortex (`BitLinear`)**, **Surprise-Gated Delta fast-weight hippocampus (`SurpriseGatedDeltaMixer`)**, **90 KB $O(1)$ `OnlineEpisodicPrior`**, and a **zero-parameter Causal Surprise-Gap OOD Gate** achieves **`1.5225 Test BPB`** at 12M (`1.4891` continuous `L=2048`), beating `V5_Transformer_Episodic` (`1.5389`) while holding runtime state constant at **`0.699 MB`** up to `L=16,384` (vs. `288.11 MB` KV-cache, **412× smaller**). Our **`4.41 MB` 1.58-bit flagship** (`1.5731`) and **`2.98 MB` zero-offline-table BitNet** (`1.5711`) both beat `21.90 MB` full-precision RoPE Transformer (`1.5924`).
+2. **Real-Text Wikipedia Needle-in-a-Haystack & 8× Extrapolation (`1.2% → 100.0%`):**  
+   On cross-delimiter associative recall + 50% dynamic key overwrite buried inside real `enwik8` distractors (`L_train=256 → L=2048`), V4 additive GLA fails (`1.2%–1.9%`) and fair `ConvTransformer` collapses (`100.0% → 30.2%`), while **`0.69 MB` 1.58-bit `V5_Hippocampus_BitNet`** holds **`99.9% → 99.0%`** (`V5_DeltaSSM`: `100.0%`).
+3. **3-Seed Statistical Significance (`> 5σ`) & 5-Domain Zero-Shot Lossless Compression > `zstd -19`:**  
+   Across 3 seeds at `small6` (`1,600` steps), dual-surprise gating delivers `-0.0163 BPB` (`1.6098 ± 0.0014 → 1.5935 ± 0.0033`, `5.9×` lower variance than Transformer `1.6398 ± 0.0194`). Across **25 uniformly-spaced 1 KB packets over 5 domains** (100% bit-exact), our English-only `4.41 MB` 1.58-bit model zero-shot beats cold `zstd -19` on **all 5 domains** (`enwik8 1.508`, `Python 2.619`, `JSON 2.945`, `Chinese UTF-8 4.691`, `LaTeX 3.391`).
+4. **Zero-Dependency Native C++20 2-Bit CPU Engine (`epzip`, 100% L3-Resident, `5.813 MB` Binary):**  
+   Packing 1.58-bit weights into real 2-bit bytes (`4 weights/uint8`) with 5 exact-parity GEMV backends (`0.00e+00` error: `SCALAR`, `FP32_SIMD`, `AVX2_VPSIGNB`, `AVX2_TMAC_LUT`, `AVX512_VNNI`) reveals a 3-tier L3-cache speedup law vs. same-language C++ AVX-512 FP32 FMA: **`3.55×` microbenchmark (`173 GOPS`) → `5.09×–5.22×` single-core E2E (`5.8 KB/s`, `50×–105×` vs. PyTorch) → `9.35×` 16-stream parallel (`43.9 KB/s`, `396×–794×` vs. PyTorch)**, compressing 64 KB `enwik8` to **`1.509 BPB`** (`47.7%` smaller than `zstd -19` `2.887 BPB`, SHA-256 bit-exact).
+
+![EP-BitNet v5 Native C++20 CPU Acceleration Benchmark](results/v5_cpu_epzip/fig_epzip_cpu_benchmark.png)
+
+---
+
+## 📦 Historical V4 Baseline Reference (`main` Branch)
+
 # EP-BitNet v4: Compact Entropy-Modulated 1.58-Bit Byte Language Models
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](https://pytorch.org/)
