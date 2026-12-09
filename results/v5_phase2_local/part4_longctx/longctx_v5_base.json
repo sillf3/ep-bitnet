@@ -1,0 +1,68 @@
+{
+  "V5_Transformer_Episodic_BF16": {
+    "512": {
+      "state_mb": 9.1105,
+      "peak_vram_mb": 84.9,
+      "ms_per_byte": 10.193
+    },
+    "2048": {
+      "state_mb": 36.1105,
+      "peak_vram_mb": 114.2,
+      "ms_per_byte": 10.354
+    },
+    "8192": {
+      "state_mb": 144.1105,
+      "peak_vram_mb": 248.5,
+      "ms_per_byte": 11.844
+    },
+    "16384": {
+      "state_mb": 288.1105,
+      "peak_vram_mb": 429.3,
+      "ms_per_byte": 14.963
+    }
+  },
+  "V5_Hippocampus_OOD_BF16": {
+    "512": {
+      "state_mb": 0.6994,
+      "peak_vram_mb": 75.1,
+      "ms_per_byte": 12.736
+    },
+    "2048": {
+      "state_mb": 0.6994,
+      "peak_vram_mb": 75.1,
+      "ms_per_byte": 12.574
+    },
+    "8192": {
+      "state_mb": 0.6994,
+      "peak_vram_mb": 75.2,
+      "ms_per_byte": 12.567
+    },
+    "16384": {
+      "state_mb": 0.6994,
+      "peak_vram_mb": 75.3,
+      "ms_per_byte": 12.678
+    }
+  },
+  "V5_Hippocampus_OOD_BitNet": {
+    "512": {
+      "state_mb": 0.6994,
+      "peak_vram_mb": 75.2,
+      "ms_per_byte": 26.682
+    },
+    "2048": {
+      "state_mb": 0.6994,
+      "peak_vram_mb": 75.2,
+      "ms_per_byte": 26.666
+    },
+    "8192": {
+      "state_mb": 0.6994,
+      "peak_vram_mb": 75.2,
+      "ms_per_byte": 26.607
+    },
+    "16384": {
+      "state_mb": 0.6994,
+      "peak_vram_mb": 75.3,
+      "ms_per_byte": 26.713
+    }
+  }
+}

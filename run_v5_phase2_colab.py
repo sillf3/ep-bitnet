@@ -629,6 +629,16 @@ def main() -> None:
         if "longctx" in parts:
             p4 = run_part4_longctx(out_dir, prior_full, device, smoke=args.smoke)
 
+    # Auto-load any previously completed parts so V5_PHASE2_MASTER_SUMMARY.md always combines all parts
+    if p1 is None and (out_dir / "part1_mqar" / "mqar_phase2_results.json").exists():
+        p1 = json.loads((out_dir / "part1_mqar" / "mqar_phase2_results.json").read_text(encoding="utf-8"))
+    if p2 is None and (out_dir / "part2_small6_ablation" / "part2_small6_ablation_report.json").exists():
+        p2 = json.loads((out_dir / "part2_small6_ablation" / "part2_small6_ablation_report.json").read_text(encoding="utf-8"))
+    if p3 is None and (out_dir / "part3_base12m_flagship" / "part3_base12m_flagship_report.json").exists():
+        p3 = json.loads((out_dir / "part3_base12m_flagship" / "part3_base12m_flagship_report.json").read_text(encoding="utf-8"))
+    if p4 is None and (out_dir / "part4_longctx" / "longctx_v5_base.json").exists():
+        p4 = json.loads((out_dir / "part4_longctx" / "longctx_v5_base.json").read_text(encoding="utf-8"))
+
     write_master_markdown(out_dir, p1, p2, p3, p4)
     print("=== ALL REQUESTED V5 PHASE 2 PARTS COMPLETE! ===", flush=True)
 

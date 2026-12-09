@@ -1,0 +1,152 @@
+{
+  "V4_B0_Transformer": {
+    "params_m": 2.01696,
+    "packed_mb": 3.8470458984375,
+    "train_s": 34.2,
+    "L256": {
+      "acc": 6.94,
+      "val_bpb": 5.6472
+    },
+    "Overwrite50": {
+      "acc": 5.23,
+      "val_bpb": 5.7484
+    },
+    "L512_2x": {
+      "acc": 6.08,
+      "val_bpb": 5.6549
+    },
+    "L1024_4x": {
+      "acc": 5.56,
+      "val_bpb": 5.7602
+    },
+    "L2048_8x": {
+      "acc": 5.21,
+      "val_bpb": 5.7995
+    }
+  },
+  "V5_B0_ConvTransformer": {
+    "params_m": 2.0208,
+    "packed_mb": 3.8543701171875,
+    "train_s": 37.3,
+    "L256": {
+      "acc": 100.0,
+      "val_bpb": 0.0001
+    },
+    "Overwrite50": {
+      "acc": 99.89,
+      "val_bpb": 0.0039
+    },
+    "L512_2x": {
+      "acc": 88.54,
+      "val_bpb": 2.0165
+    },
+    "L1024_4x": {
+      "acc": 48.26,
+      "val_bpb": 10.9282
+    },
+    "L2048_8x": {
+      "acc": 32.29,
+      "val_bpb": 14.996
+    }
+  },
+  "V4_B1_LinearSSM": {
+    "params_m": 2.027168,
+    "packed_mb": 3.86651611328125,
+    "train_s": 74.0,
+    "L256": {
+      "acc": 1.2,
+      "val_bpb": 6.0008
+    },
+    "Overwrite50": {
+      "acc": 1.52,
+      "val_bpb": 6.0007
+    },
+    "L512_2x": {
+      "acc": 1.54,
+      "val_bpb": 6.0004
+    },
+    "L1024_4x": {
+      "acc": 1.22,
+      "val_bpb": 6.0026
+    },
+    "L2048_8x": {
+      "acc": 1.56,
+      "val_bpb": 5.9995
+    }
+  },
+  "V5_DeltaSSM_Pure": {
+    "params_m": 2.027168,
+    "packed_mb": 3.86651611328125,
+    "train_s": 103.4,
+    "L256": {
+      "acc": 100.0,
+      "val_bpb": 0.0001
+    },
+    "Overwrite50": {
+      "acc": 100.0,
+      "val_bpb": 0.0002
+    },
+    "L512_2x": {
+      "acc": 100.0,
+      "val_bpb": 0.0001
+    },
+    "L1024_4x": {
+      "acc": 100.0,
+      "val_bpb": 0.0
+    },
+    "L2048_8x": {
+      "acc": 100.0,
+      "val_bpb": 0.0
+    }
+  },
+  "V5_Hippocampus_BF16": {
+    "params_m": 2.087105,
+    "packed_mb": 3.980836868286133,
+    "train_s": 120.3,
+    "L256": {
+      "acc": 99.99,
+      "val_bpb": 0.0012
+    },
+    "Overwrite50": {
+      "acc": 99.59,
+      "val_bpb": 0.0201
+    },
+    "L512_2x": {
+      "acc": 99.98,
+      "val_bpb": 0.0024
+    },
+    "L1024_4x": {
+      "acc": 99.57,
+      "val_bpb": 0.0176
+    },
+    "L2048_8x": {
+      "acc": 99.22,
+      "val_bpb": 0.0379
+    }
+  },
+  "V5_Hippocampus_BitNet": {
+    "params_m": 2.089921,
+    "packed_mb": 0.6921466583251954,
+    "train_s": 155.0,
+    "L256": {
+      "acc": 99.84,
+      "val_bpb": 0.0067
+    },
+    "Overwrite50": {
+      "acc": 99.01,
+      "val_bpb": 0.0533
+    },
+    "L512_2x": {
+      "acc": 99.72,
+      "val_bpb": 0.0175
+    },
+    "L1024_4x": {
+      "acc": 99.74,
+      "val_bpb": 0.0196
+    },
+    "L2048_8x": {
+      "acc": 98.7,
+      "val_bpb": 0.047
+    }
+  }
+}
