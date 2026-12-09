@@ -26,6 +26,7 @@
 #include <fstream>
 #include <immintrin.h>
 #include <iostream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -1229,6 +1230,88 @@ int cmd_bench_batch(const std::string& model_path, const std::string& in_path,
     return all_ok ? 0 : 2;
 }
 
+// ============================================================================
+// Subcommand 7: generate (Real-time autoregressive byte continuation / streaming!)
+// Usage: epzip generate <model> <prompt> [max_new_bytes=512] [temp=0.8] [top_k=32] [backend=avx512] [seed=42]
+// ============================================================================
+int cmd_generate(const std::string& model_path, const std::string& prompt,
+                 int max_new_bytes, float temperature, int top_k,
+                 GemvBackend backend, uint32_t seed) {
+    EPZipModel m;
+    auto tl0 = Clock::now();
+    if (!m.load(model_path, backend == GemvBackend::FP32_SIMD)) {
+        std::fprintf(stderr, "Failed to load %s\n", model_path.c_str());
+        return 1;
+    }
+    double load_ms = std::chrono::duration<double, std::milli>(Clock::now() - tl0).count();
+
+    auto st = m.init_state();
+    float logits[256];
+    std::string p_use = prompt.empty() ? "<title>Artificial intelligence</title>\n<text>In computer science, " : prompt;
+
+    // Prefill prompt
+    auto tp0 = Clock::now();
+    for (unsigned char ch : p_use) {
+        m.forward_step(static_cast<int>(ch), st, logits, backend, 1);
+    }
+    double prefill_ms = std::chrono::duration<double, std::milli>(Clock::now() - tp0).count();
+
+    std::mt19937 rng(seed == 0 ? static_cast<uint32_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count()) : seed);
+    std::uniform_real_distribution<double> uni(0.0, 1.0);
+
+    std::string generated;
+    generated.reserve(max_new_bytes);
+    int idx_buf[256];
+    double probs[256];
+
+    // Pure autoregressive generation loop (measure true model speed without console I/O stall!)
+    auto tg0 = Clock::now();
+    for (int step = 0; step < max_new_bytes; ++step) {
+        int next_b = 0;
+        if (temperature <= 1e-4f || top_k == 1) {
+            int best = 0;
+            for (int v = 1; v < 256; ++v) if (logits[v] > logits[best]) best = v;
+            next_b = best;
+        } else {
+            float inv_t = 1.0f / temperature;
+            float scaled[256];
+            for (int v = 0; v < 256; ++v) { scaled[v] = logits[v] * inv_t; idx_buf[v] = v; }
+            int k_use = (top_k > 0 && top_k < 256) ? top_k : 256;
+            if (k_use < 256) {
+                std::nth_element(idx_buf, idx_buf + k_use, idx_buf + 256,
+                                 [&](int a, int b) { return scaled[a] > scaled[b]; });
+            }
+            float mx = scaled[idx_buf[0]];
+            for (int j = 1; j < k_use; ++j) if (scaled[idx_buf[j]] > mx) mx = scaled[idx_buf[j]];
+            double s = 0.0;
+            for (int j = 0; j < k_use; ++j) {
+                probs[j] = std::exp(static_cast<double>(scaled[idx_buf[j]] - mx));
+                s += probs[j];
+            }
+            double r = uni(rng) * s;
+            double cdf = 0.0;
+            next_b = idx_buf[k_use - 1];
+            for (int j = 0; j < k_use; ++j) {
+                cdf += probs[j];
+                if (r <= cdf) { next_b = idx_buf[j]; break; }
+            }
+        }
+        generated.push_back(static_cast<char>(next_b));
+        m.forward_step(next_b, st, logits, backend, 1);
+    }
+    double gen_s = std::chrono::duration<double>(Clock::now() - tg0).count();
+    double bps = static_cast<double>(max_new_bytes) / std::max(gen_s, 1e-9);
+
+    std::printf("================ EP-BitNet v5 Native CPU Generation ================\n");
+    std::printf("%s%s\n", p_use.c_str(), generated.c_str());
+    std::printf("====================================================================\n");
+    std::printf("[generate] backend=%s | load=%.1f ms | prefill=%zu B (%.2f ms) | "
+                "gen=%d B in %.4fs => %.1f byte-tok/s (~%.1f BPE-tok/s, %.1f us/byte)\n",
+                backend_name(backend), load_ms, p_use.size(), prefill_ms,
+                max_new_bytes, gen_s, bps, bps / 4.0, gen_s * 1e6 / std::max(max_new_bytes, 1));
+    return 0;
+}
+
 } // namespace epzip
 
 int main(int argc, char** argv) {
@@ -1240,7 +1323,9 @@ int main(int argc, char** argv) {
             "  epzip verify-logits <model.epzmodel> <in.bin> <out.f32> [backend] [threads]\n"
             "  epzip compress      <model.epzmodel> <in> <out.epz> [backend] [threads]\n"
             "  epzip decompress    <model.epzmodel> <in.epz> <out> [backend] [threads]\n"
-            "  epzip bench-e2e     <model.epzmodel> <in> [max_bytes] [backend] [threads]\n");
+            "  epzip bench-e2e     <model.epzmodel> <in> [max_bytes] [backend] [threads]\n"
+            "  epzip bench-batch   <model.epzmodel> <in> <streams> <chunk_bytes> [backend]\n"
+            "  epzip generate      <model.epzmodel> <prompt> [max_new_bytes] [temp] [top_k] [backend] [seed]\n");
         return 1;
     }
     std::string cmd = argv[1];
@@ -1269,6 +1354,14 @@ int main(int argc, char** argv) {
         size_t ch_b = static_cast<size_t>(std::atoll(argv[5]));
         GemvBackend b = (argc >= 7) ? parse_backend(argv[6]) : parse_backend("auto");
         return cmd_bench_batch(argv[2], argv[3], n_st, ch_b, b);
+    } else if (cmd == "generate" && argc >= 4) {
+        std::string prompt = argv[3];
+        int max_new = (argc >= 5) ? std::atoi(argv[4]) : 512;
+        float temp = (argc >= 6) ? static_cast<float>(std::atof(argv[5])) : 0.8f;
+        int top_k = (argc >= 7) ? std::atoi(argv[6]) : 32;
+        GemvBackend b = (argc >= 8) ? parse_backend(argv[7]) : parse_backend("auto");
+        uint32_t seed = (argc >= 9) ? static_cast<uint32_t>(std::strtoul(argv[8], nullptr, 10)) : 42u;
+        return cmd_generate(argv[2], prompt, max_new, temp, top_k, b, seed);
     }
     std::fprintf(stderr, "Unknown command or missing args: %s\n", cmd.c_str());
     return 1;
