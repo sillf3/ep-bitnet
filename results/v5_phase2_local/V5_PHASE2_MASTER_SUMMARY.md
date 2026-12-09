@@ -10,6 +10,18 @@
 | `V5_Hippocampus_BF16` | 3.98 | **100.0%** | **99.6%** | **100.0%** | **99.6%** | **99.2%** |
 | `V5_Hippocampus_BitNet` | 0.69 | **99.8%** | **99.0%** | **99.7%** | **99.7%** | **98.7%** |
 
+## Part 2: small6 (5.5M, 1600 steps) 2x2 Orthogonal Ablation
+### Full 5 MB `enwik8` Test & Zero-Shot OOD BPB (`L=2048` continuous; `L=512` fair for Transformer)
+| Model | Total Size | Val (5MB) | **Test (5MB)** | Python (OOD) | JSON (OOD) | Chinese (OOD) | LaTeX (OOD) | `tau` (en→json) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `V4_Flat_BF16` | 11.86 MB | 1.7234 | **1.7126** | **4.0752** | **5.5004** | **5.5571** | **4.0063** | `0.00->0.00` |
+| `V5_GLA_Episodic_BF16` | 11.88 MB | 1.6194 | **1.5941** | **2.6977** | **3.0361** | **4.3183** | **3.2649** | `0.03->0.87` |
+| `V5_Delta_Flat_BF16` | 11.86 MB | 1.7303 | **1.7186** | **4.0297** | **5.6283** | **5.5355** | **4.1431** | `0.00->0.00` |
+| `V5_Hippocampus_OOD_BF16` | 11.88 MB | 1.6211 | **1.5974** | **2.7243** | **3.0627** | **4.4818** | **3.3068** | `0.03->0.87` |
+| `V5_Hippocampus_OOD_BitNet` | 2.94 MB | 1.6922 | **1.6589** | **2.7537** | **3.0816** | **4.4990** | **3.3559** | `0.03->0.87` |
+| `V5_Transformer_Episodic_BF16` | 11.37 MB | 1.6595 | **1.6300** | **3.4272** | **4.1166** | **4.9386** | **3.6163** | `0.01->0.73` |
+| `V5_Abl_NoSurpriseGate_BF16` | 11.67 MB | 1.6350 | **1.6112** | **2.7117** | **3.0688** | **4.5185** | **3.3581** | `0.03->0.87` |
+
 ## Part 3: base (12M, 2000 steps) Flagship Suite
 ### Full 5 MB `enwik8` Test & Zero-Shot OOD BPB (`L=2048` continuous; `L=512` fair for Transformer)
 | Model | Total Size | Val (5MB) | **Test (5MB)** | Python (OOD) | JSON (OOD) | Chinese (OOD) | LaTeX (OOD) | `tau` (en→json) |

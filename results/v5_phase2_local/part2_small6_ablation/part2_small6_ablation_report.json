@@ -1,0 +1,332 @@
+{
+  "train": {
+    "V4_Flat_BF16": {
+      "total_deployed_mb": 11.859,
+      "packed_size_mb": 10.451692581176758,
+      "prior_deployed_mb": 1.407,
+      "val_bpb": 1.7234,
+      "test_bpb": 1.7126,
+      "peak_vram_mb": 3702.2,
+      "train_time_s": 290.32
+    },
+    "V5_GLA_Episodic_BF16": {
+      "total_deployed_mb": 11.878,
+      "packed_size_mb": 10.470829010009766,
+      "prior_deployed_mb": 1.407,
+      "val_bpb": 1.6194,
+      "test_bpb": 1.5941,
+      "peak_vram_mb": 3790.3,
+      "train_time_s": 308.13
+    },
+    "V5_Delta_Flat_BF16": {
+      "total_deployed_mb": 11.859,
+      "packed_size_mb": 10.451692581176758,
+      "prior_deployed_mb": 1.407,
+      "val_bpb": 1.7303,
+      "test_bpb": 1.7186,
+      "peak_vram_mb": 4504.0,
+      "train_time_s": 410.51
+    },
+    "V5_Hippocampus_OOD_BF16": {
+      "total_deployed_mb": 11.878,
+      "packed_size_mb": 10.470829010009766,
+      "prior_deployed_mb": 1.407,
+      "val_bpb": 1.6211,
+      "test_bpb": 1.5974,
+      "peak_vram_mb": 4592.5,
+      "train_time_s": 425.5
+    },
+    "V5_Hippocampus_OOD_BitNet": {
+      "total_deployed_mb": 2.936,
+      "packed_size_mb": 1.5287256408691405,
+      "prior_deployed_mb": 1.407,
+      "val_bpb": 1.6922,
+      "test_bpb": 1.6589,
+      "peak_vram_mb": 5313.5,
+      "train_time_s": 532.97
+    },
+    "V5_Transformer_Episodic_BF16": {
+      "total_deployed_mb": 11.37,
+      "packed_size_mb": 9.962528228759766,
+      "prior_deployed_mb": 1.407,
+      "val_bpb": 1.6595,
+      "test_bpb": 1.63,
+      "peak_vram_mb": 2013.9,
+      "train_time_s": 169.12
+    },
+    "V5_Abl_NoSurpriseGate_BF16": {
+      "total_deployed_mb": 11.672,
+      "packed_size_mb": 10.26498794555664,
+      "prior_deployed_mb": 1.407,
+      "val_bpb": 1.635,
+      "test_bpb": 1.6112,
+      "peak_vram_mb": 4287.4,
+      "train_time_s": 404.31
+    }
+  },
+  "ood": {
+    "zero_neural_baselines": {
+      "Static_Prior_1.41MB": {
+        "enwik8_in": {
+          "bpb": 2.3837
+        },
+        "python_code": {
+          "bpb": 5.1501
+        },
+        "json_logs": {
+          "bpb": 7.0469
+        },
+        "chinese_utf8": {
+          "bpb": 6.8668
+        },
+        "latex_paper": {
+          "bpb": 5.0171
+        }
+      },
+      "Online_Episodic_90KB": {
+        "enwik8_in": {
+          "bpb": 4.2387
+        },
+        "python_code": {
+          "bpb": 3.1451
+        },
+        "json_logs": {
+          "bpb": 3.0303
+        },
+        "chinese_utf8": {
+          "bpb": 5.0675
+        },
+        "latex_paper": {
+          "bpb": 4.7218
+        }
+      }
+    },
+    "models": {
+      "V4_Flat_BF16": {
+        "enwik8_in": {
+          "bpb": 1.725,
+          "prior_gate_mean": 0.0739,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        },
+        "python_code": {
+          "bpb": 4.0752,
+          "prior_gate_mean": 0.0369,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        },
+        "json_logs": {
+          "bpb": 5.5004,
+          "prior_gate_mean": 0.0332,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        },
+        "chinese_utf8": {
+          "bpb": 5.5571,
+          "prior_gate_mean": 0.1021,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        },
+        "latex_paper": {
+          "bpb": 4.0063,
+          "prior_gate_mean": 0.0614,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        }
+      },
+      "V5_GLA_Episodic_BF16": {
+        "enwik8_in": {
+          "bpb": 1.5613,
+          "prior_gate_mean": 0.0542,
+          "episodic_gate_mean": 0.1393,
+          "ood_tau_mean": 0.0285
+        },
+        "python_code": {
+          "bpb": 2.6977,
+          "prior_gate_mean": 0.0115,
+          "episodic_gate_mean": 0.6725,
+          "ood_tau_mean": 0.6219
+        },
+        "json_logs": {
+          "bpb": 3.0361,
+          "prior_gate_mean": 0.0058,
+          "episodic_gate_mean": 0.8823,
+          "ood_tau_mean": 0.8722
+        },
+        "chinese_utf8": {
+          "bpb": 4.3183,
+          "prior_gate_mean": 0.0579,
+          "episodic_gate_mean": 0.6367,
+          "ood_tau_mean": 0.5586
+        },
+        "latex_paper": {
+          "bpb": 3.2649,
+          "prior_gate_mean": 0.0334,
+          "episodic_gate_mean": 0.4009,
+          "ood_tau_mean": 0.2988
+        }
+      },
+      "V5_Delta_Flat_BF16": {
+        "enwik8_in": {
+          "bpb": 1.7305,
+          "prior_gate_mean": 0.0704,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        },
+        "python_code": {
+          "bpb": 4.0297,
+          "prior_gate_mean": 0.0363,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        },
+        "json_logs": {
+          "bpb": 5.6283,
+          "prior_gate_mean": 0.0429,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        },
+        "chinese_utf8": {
+          "bpb": 5.5355,
+          "prior_gate_mean": 0.1035,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        },
+        "latex_paper": {
+          "bpb": 4.1431,
+          "prior_gate_mean": 0.0599,
+          "episodic_gate_mean": 0.0,
+          "ood_tau_mean": 0.0
+        }
+      },
+      "V5_Hippocampus_OOD_BF16": {
+        "enwik8_in": {
+          "bpb": 1.5651,
+          "prior_gate_mean": 0.0537,
+          "episodic_gate_mean": 0.1396,
+          "ood_tau_mean": 0.0285
+        },
+        "python_code": {
+          "bpb": 2.7243,
+          "prior_gate_mean": 0.0119,
+          "episodic_gate_mean": 0.6758,
+          "ood_tau_mean": 0.6219
+        },
+        "json_logs": {
+          "bpb": 3.0627,
+          "prior_gate_mean": 0.0066,
+          "episodic_gate_mean": 0.8828,
+          "ood_tau_mean": 0.8722
+        },
+        "chinese_utf8": {
+          "bpb": 4.4818,
+          "prior_gate_mean": 0.0557,
+          "episodic_gate_mean": 0.6367,
+          "ood_tau_mean": 0.5586
+        },
+        "latex_paper": {
+          "bpb": 3.3068,
+          "prior_gate_mean": 0.0325,
+          "episodic_gate_mean": 0.4028,
+          "ood_tau_mean": 0.2988
+        }
+      },
+      "V5_Hippocampus_OOD_BitNet": {
+        "enwik8_in": {
+          "bpb": 1.6218,
+          "prior_gate_mean": 0.074,
+          "episodic_gate_mean": 0.1534,
+          "ood_tau_mean": 0.0285
+        },
+        "python_code": {
+          "bpb": 2.7537,
+          "prior_gate_mean": 0.0165,
+          "episodic_gate_mean": 0.6813,
+          "ood_tau_mean": 0.6219
+        },
+        "json_logs": {
+          "bpb": 3.0816,
+          "prior_gate_mean": 0.0078,
+          "episodic_gate_mean": 0.8867,
+          "ood_tau_mean": 0.8722
+        },
+        "chinese_utf8": {
+          "bpb": 4.499,
+          "prior_gate_mean": 0.063,
+          "episodic_gate_mean": 0.6367,
+          "ood_tau_mean": 0.5586
+        },
+        "latex_paper": {
+          "bpb": 3.3559,
+          "prior_gate_mean": 0.0433,
+          "episodic_gate_mean": 0.4131,
+          "ood_tau_mean": 0.2988
+        }
+      },
+      "V5_Transformer_Episodic_BF16": {
+        "enwik8_in": {
+          "bpb": 1.6712,
+          "prior_gate_mean": 0.0798,
+          "episodic_gate_mean": 0.0556,
+          "ood_tau_mean": 0.0147
+        },
+        "python_code": {
+          "bpb": 3.4272,
+          "prior_gate_mean": 0.0238,
+          "episodic_gate_mean": 0.419,
+          "ood_tau_mean": 0.3702
+        },
+        "json_logs": {
+          "bpb": 4.1166,
+          "prior_gate_mean": 0.0151,
+          "episodic_gate_mean": 0.7496,
+          "ood_tau_mean": 0.7294
+        },
+        "chinese_utf8": {
+          "bpb": 4.9386,
+          "prior_gate_mean": 0.1014,
+          "episodic_gate_mean": 0.4121,
+          "ood_tau_mean": 0.3117
+        },
+        "latex_paper": {
+          "bpb": 3.6163,
+          "prior_gate_mean": 0.056,
+          "episodic_gate_mean": 0.2437,
+          "ood_tau_mean": 0.1814
+        }
+      },
+      "V5_Abl_NoSurpriseGate_BF16": {
+        "enwik8_in": {
+          "bpb": 1.5767,
+          "prior_gate_mean": 0.0543,
+          "episodic_gate_mean": 0.1378,
+          "ood_tau_mean": 0.0285
+        },
+        "python_code": {
+          "bpb": 2.7117,
+          "prior_gate_mean": 0.0124,
+          "episodic_gate_mean": 0.6764,
+          "ood_tau_mean": 0.6219
+        },
+        "json_logs": {
+          "bpb": 3.0688,
+          "prior_gate_mean": 0.0064,
+          "episodic_gate_mean": 0.8828,
+          "ood_tau_mean": 0.8722
+        },
+        "chinese_utf8": {
+          "bpb": 4.5185,
+          "prior_gate_mean": 0.0474,
+          "episodic_gate_mean": 0.625,
+          "ood_tau_mean": 0.5586
+        },
+        "latex_paper": {
+          "bpb": 3.3581,
+          "prior_gate_mean": 0.0343,
+          "episodic_gate_mean": 0.4072,
+          "ood_tau_mean": 0.2988
+        }
+      }
+    },
+    "lossless_ac_2kb": {}
+  }
+}
