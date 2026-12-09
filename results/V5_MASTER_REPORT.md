@@ -93,7 +93,36 @@
 
 ---
 
-## 四、诚实边界记录（保持零水分学术严谨性）
+## 四、GPU Triton G2 底层加速引擎（RTX 5070 Blackwell `sm_120`，5/5 关卡全通）
+
+针对 GPU 端训练与高并发推理瓶颈，我们在 [`gpu_triton/`](../gpu_triton/) 实现了全套原生 Triton G2 加速套件（并已在 `src/train.py` 与 `run_v5_phase2_colab.py` 中集成 `--use-triton` 开关，Checkpoint `state_dict` 与标准 PyTorch 及 `epzip` 100% 互通）。完整 5 关验收报告见 [`results/v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md`](v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md)。
+
+![EP-BitNet v5 GPU Triton G2 Acceptance Benchmark](v5_gpu_triton/fig_gpu_triton_benchmark.png)
+
+### 1. 四大核心 GPU 实证战果（RTX 5070 8 GB, PyTorch 2.11+cu128, Triton 3.7.1）
+* **SRAM 常驻 `Chunkwise Gated Delta` 前向 + 解析反向核**（`16→32→64` 分块 Schur 补求逆，0 Python 循环、0 5D HBM 中间张量）：
+  * 纯算子 Fwd+Bwd 实测提速 **`6.12×` (`L=512`) → `7.58×` (`L=1024`) → `12.52×` (`L=2048`) → `18.53×` (`L=4096`)**，激活显存直降 **`-67.3% ~ -67.6%`**；全 6 路输出/梯度误差 `2.38e-7 ~ 1.34e-5`（`min_cos = 0.9999999`），128 步全相同 Key 病态压测零发散；
+* **真 2-bit 4-Slab 打包 + Blackwell INT8 Tensor Core `W2A8` 核**（`0.25 bytes/weight`，BitLinear HBM 显存精确缩小 **`8.00×`**：`21.94 MB → 2.74 MB`）：
+  * 纯整数矩阵乘误差 **`0.00e+00`**；在 `50M / 1B / 7B` 真实大模型形状上正面击败 BF16 cuBLAS **`1.84× ~ 6.19×`**（`7B FFN M=64` 达 **`6.19×` vs BF16 / `6.55×` vs FakeBit**）；
+* **端到端完整训练（`fwd + bwd + aux_loss + AdamW`, BF16 AMP）与 100 步收敛等价性**：
+  * `12M BitNet`：`L=512` 提速 **`2.34×`（`-38.3%` VRAM）**、`L=1024` **`2.65×`（`-37.9%`）**、**`L=2048` `3.52×`（`21.5k → 75.7k tok/s`, 峰值显存 `4,280 → 2,687 MB`）**；
+  * `28.5M large BitNet`（`L=1024`）：提速 **`2.71×`（`-35.4%` VRAM，`4.04 → 2.61 GB` 轻松塞进 8 GB 显卡）**；
+  * 100 步真实 `enwik8` 收敛对拍：`2.51×` 提速、`-30.6%` 显存，Val BPB `2.2512 vs 2.2534`（差 `0.0022`，零 NaN）；
+* **全模型 `CUDA Graphs` + 真 2-bit `W2A8` + 融合单步 `Delta` + Triton `OnlineEpisodicPrior`**：
+  * `B=1` 单流从 `48.5 B/s` 暴涨至 **`1,591.3 B/s`（`32.8×` vs Eager，`1.65×` vs CUDA-Graphed BF16）**；
+  * `B=128` 高并发达 **`105,589 B/s`（`105.6 KB/s` ≈ `26,400 BPE-tok/s`，`2.00×` vs CG-BF16 cuBLAS，`8.00×` 更小权重显存）**；跨 2,200 字节环回绕对拍误差仅 `1.87e-4 BPB`。
+
+### 2. CPU `epzip` × GPU `Triton G2` 双端全栈硬件物理分工总表
+| 运行场景 | 最佳引擎 | 12M 旗舰实测吞吐 | 硬件物理本质 |
+| :--- | :--- | :--- | :--- |
+| **端侧单流极致低延迟 (`B=1`)** | **CPU C++20 `epzip` (AVX-512)** | **`5,835 B/s`**（单核 `179 µs/B`） | `2.74 MB` 真 2-bit 权重 100% 驻留 Zen 5 L3 缓存，零 GPU 核发射与 Graph 开销 |
+| **端侧多核并发压缩 (`16 流`)** | **CPU C++20 `epzip` (16 核)** | **`43,914 B/s`**（`9.35×` vs C++ FP32） | 2-bit 权重彻底避开 16 核 DRAM 带宽墙 |
+| **高并发批量服务 (`B=64~128`)** | **GPU `Triton G2` (`CUDA Graph + W2A8`)** | **`105,589 B/s`**（`2.00×` vs CG-BF16） | Blackwell INT8 Tensor Core + `8×` HBM 权重压缩在大 Batch 下打满算力 |
+| **长序列/大模型训练 (`L=512~4096`)** | **GPU `Triton G2` (`SRAM Delta + STE`)** | **`75–79k tok/s`**（**`2.34×–3.52×`**，**`-38%` 显存**） | SRAM 常驻递推彻底消灭 Python 分块循环与 5D HBM 显存墙 |
+
+---
+
+## 五、诚实边界记录（保持零水分学术严谨性）
 1. **单域微弱边界**：去掉 512 窗口混杂后，`V5_Transformer_Episodic` 在纯中文 UTF-8 流上（`4.2908` vs `4.3578`）略微领先 V5 SSM，但在 `enwik8`（`-0.079`）、`Python`（`-0.054`）、`LaTeX`（`-0.124`）、8× 大海捞针（`99.6%` vs `30.2%`）和 16K 显存（`0.699 MB` vs `288.11 MB`）上均被 V5 全面压制；且在 8 KB 以上高度重复长串（`json_8kb` / `chinese_8kb`）上，大滑动窗 LZ77 的 `zstd -19` 会凭借超长原样串拷贝反超 `W=2048` 在线海马（而在 64 KB 自然语言、8 KB Python / LaTeX 及全部 5 域 1 KB 短包上 V5 均稳赢 `zstd -19`）。
 2. **`ZeroStatic (2.98 MB)` 零离线表版**：在 `enwik8` 上反超含静表版（`1.5711` vs `1.5731`），但因缺少静态先验基准 `S_stat`，当前无法触发基于 `S_stat - S_epi` 的 OOD 门控（JSON 为 `3.977` vs 含 OOD 门控版的 `3.010`）——未来直接用 `S_neural - S_epi` 替代即可彻底消灭离线表。
 3. **C++ 对拍顺手抓出的 `h_epi` 运算符优先级审计发现**：在 `src/hippocampus.py` 中 `-(p_norm * (log_p_next / LN2)).sum(dim=-1).clamp(0, 8)` 的负号优先级位于 `.clamp()` 外部，导致当前已训 V5 权重接收到的 `h_epi` 通道恒为 `0.0`（`epzip` 已严格对齐该行为以保持 `7.63e-06` 一致性）；下一轮 V6 重训修正括号即可白捡完整的在线情景熵信号。

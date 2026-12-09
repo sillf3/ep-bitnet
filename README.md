@@ -1,16 +1,17 @@
-# EP-BitNet v5-Hippocampus & `epzip`: Complementary Learning Systems for 1.58-Bit $O(1)$ Byte LMs (`v5-hippocampus` Branch)
+# EP-BitNet v5-Hippocampus — Full-Stack Algorithm × CPU (`epzip`) × GPU (`Triton G2`) (`v5-hippocampus` Branch)
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](https://pytorch.org/)
 [![C++20 AVX2/AVX-512](https://img.shields.io/badge/Native%20CPU-C%2B%2B20%20AVX2%2FT--MAC%2FAVX--512-00599C.svg)](epzip_cpp/README.md)
+[![GPU Triton G2](https://img.shields.io/badge/GPU%20Triton%20G2-18.5x%20Delta%20%7C%206.2x%20W2A8%20%7C%20105.6%20KB%2Fs-76B900.svg)](gpu_triton/README.md)
 [![Causality Tested](https://img.shields.io/badge/Causality%20%26%20O(1)%20Step-All%20V1--V5%20(0.0%20Leak)-brightgreen.svg)](tests/test_v5.py)
-[![Real 2-Bit Engine](https://img.shields.io/badge/epzip%20Speedup-9.35x%20vs%20C%2B%2B%20FP32%20%7C%20794x%20vs%20PyTorch-red.svg)](results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md)
 
-> **Branch Note:** This is the active **`v5-hippocampus`** full-stack branch (Algorithm + Reviewer-Proof Audit + Native C++20 2-Bit CPU Engine `epzip`). The published V4 technical report snapshot remains cleanly preserved on `main`.
+> **Branch Note:** This is the active **`v5-hippocampus`** full-stack branch (**CLS Algorithm + Reviewer-Proof Audit + Zero-Dep C++20 CPU Engine `epzip` + Blackwell GPU `Triton G2` Engine**). The published V4 technical report snapshot remains cleanly preserved on `main`.
 >
-> 📋 **Unified V5 Master Report (Phase 1 + Phase 2 + Audit P0-1..P0-4 + Native CPU `epzip`)**: [`results/V5_MASTER_REPORT.md`](results/V5_MASTER_REPORT.md)  
-> ⚡ **Native C++20 CPU Engine (`epzip`) Docs & 5-Gate Acceptance Report**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | [`results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md`](results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md)
+> 📋 **Unified V5 Master Report (Algorithm + Audit P0-1..P0-4 + CPU `epzip` + GPU `Triton G2`)**: [`results/V5_MASTER_REPORT.md`](results/V5_MASTER_REPORT.md)  
+> ⚡ **Native C++20 CPU Engine (`epzip`)**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | [`results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md`](results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md)  
+> 🔥 **GPU Triton G2 Engine (`gpu_triton`)**: [`gpu_triton/README.md`](gpu_triton/README.md) | [`results/v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md`](results/v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md)
 
-## 🚀 V5-Hippocampus + Native `epzip` Highlights (Algorithm × Systems Full-Stack)
+## 🚀 V5-Hippocampus Full-Stack Highlights (Algorithm × Edge CPU × Datacenter GPU)
 
 1. **$O(1)$ Hippocampus Beats $O(N)$ Transformer on Full 5 MB `enwik8` & 412× Smaller State at 16K:**  
    Coupling a **1.58-bit slow neocortex (`BitLinear`)**, **Surprise-Gated Delta fast-weight hippocampus (`SurpriseGatedDeltaMixer`)**, **90 KB $O(1)$ `OnlineEpisodicPrior`**, and a **zero-parameter Causal Surprise-Gap OOD Gate** achieves **`1.5225 Test BPB`** at 12M (`1.4891` continuous `L=2048`), beating `V5_Transformer_Episodic` (`1.5389`) while holding runtime state constant at **`0.699 MB`** up to `L=16,384` (vs. `288.11 MB` KV-cache, **412× smaller**). Our **`4.41 MB` 1.58-bit flagship** (`1.5731`) and **`2.98 MB` zero-offline-table BitNet** (`1.5711`) both beat `21.90 MB` full-precision RoPE Transformer (`1.5924`).
@@ -18,10 +19,16 @@
    On cross-delimiter associative recall + 50% dynamic key overwrite buried inside real `enwik8` distractors (`L_train=256 → L=2048`), V4 additive GLA fails (`1.2%–1.9%`) and fair `ConvTransformer` collapses (`100.0% → 30.2%`), while **`0.69 MB` 1.58-bit `V5_Hippocampus_BitNet`** holds **`99.9% → 99.0%`** (`V5_DeltaSSM`: `100.0%`).
 3. **3-Seed Statistical Significance (`> 5σ`) & 5-Domain Zero-Shot Lossless Compression > `zstd -19`:**  
    Across 3 seeds at `small6` (`1,600` steps), dual-surprise gating delivers `-0.0163 BPB` (`1.6098 ± 0.0014 → 1.5935 ± 0.0033`, `5.9×` lower variance than Transformer `1.6398 ± 0.0194`). Across **25 uniformly-spaced 1 KB packets over 5 domains** (100% bit-exact), our English-only `4.41 MB` 1.58-bit model zero-shot beats cold `zstd -19` on **all 5 domains** (`enwik8 1.508`, `Python 2.619`, `JSON 2.945`, `Chinese UTF-8 4.691`, `LaTeX 3.391`).
-4. **Zero-Dependency Native C++20 2-Bit CPU Engine (`epzip`, 100% L3-Resident, `5.813 MB` Binary):**  
-   Packing 1.58-bit weights into real 2-bit bytes (`4 weights/uint8`) with 5 exact-parity GEMV backends (`0.00e+00` error: `SCALAR`, `FP32_SIMD`, `AVX2_VPSIGNB`, `AVX2_TMAC_LUT`, `AVX512_VNNI`) reveals a 3-tier L3-cache speedup law vs. same-language C++ AVX-512 FP32 FMA: **`3.55×` microbenchmark (`173 GOPS`) → `5.09×–5.22×` single-core E2E (`5.8 KB/s`, `50×–105×` vs. PyTorch) → `9.35×` 16-stream parallel (`43.9 KB/s`, `396×–794×` vs. PyTorch)**, compressing 64 KB `enwik8` to **`1.509 BPB`** (`47.7%` smaller than `zstd -19` `2.887 BPB`, SHA-256 bit-exact).
+4. **Edge CPU Engine — Zero-Dependency Native C++20 2-Bit `epzip` (`5.813 MB`, 100% L3-Resident):**  
+   Real 2-bit packed binary with 5 exact-parity GEMV backends (`0.00e+00` error: `SCALAR`, `FP32_SIMD`, `AVX2_VPSIGNB`, `AVX2_TMAC_LUT`, `AVX512_VNNI`), proving a 3-tier L3-cache speedup law vs. C++ AVX-512 FP32 FMA: **`3.55×` microbench (`173 GOPS`) → `5.09×–5.22×` single-core E2E (`5.8 KB/s`, `50×–105×` vs. PyTorch) → `9.35×` 16-stream parallel (`43.9 KB/s`, `396×–794×` vs. PyTorch)**, compressing 64 KB `enwik8` to **`1.509 BPB`** (`47.7%` smaller than `zstd -19`, SHA-256 bit-exact), plus native CPU `generate` & persistent-hippocampus `repl`.
+5. **GPU Engine — Blackwell `sm_120` `Triton G2` (`gpu_triton/`, integrated via `--use-triton`):**  
+   - **SRAM-Resident Chunkwise Gated Delta (Fwd + Analytical Bwd)**: **`6.12× (L=512) → 18.53× (L=4096)`** speedup & **`-67.6%`** activation VRAM (`min_cos = 0.9999999`);
+   - **Real 2-Bit Packed `W2A8` INT8 Tensor Cores (`0.00` Int Err, `8.00×` smaller HBM)**: beats BF16 cuBLAS **`1.84× ~ 6.19×`** on `50M–7B` shapes;
+   - **End-to-End Training (`fwd+bwd+AdamW`)**: **`2.34×–3.52×`** faster (`75–79k tok/s` at `L=512..2048`), **`-32% ~ -38%`** peak VRAM (`28.5M` fits in `2.61 GB`!);
+   - **CUDA-Graphed Streaming & Batched Serving**: **`1,591 B/s`** @ `B=1` (`32.8×` vs Eager, `1.65×` vs CG-BF16) and **`105,589 B/s` (`105.6 KB/s`)** @ `B=128` (`2.00×` vs CG-BF16 cuBLAS).
 
 ![EP-BitNet v5 Native C++20 CPU Acceleration Benchmark](results/v5_cpu_epzip/fig_epzip_cpu_benchmark.png)
+![EP-BitNet v5 GPU Triton G2 Acceptance Benchmark](results/v5_gpu_triton/fig_gpu_triton_benchmark.png)
 
 ---
 

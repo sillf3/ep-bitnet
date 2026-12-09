@@ -258,6 +258,7 @@ def run_enwik8_suite_and_ood(
     device: torch.device,
     run_ac_for: List[str],
     smoke: bool = False,
+    use_triton: bool = False,
 ) -> Dict:
     s_dir = out_dir / suite_name
     s_dir.mkdir(parents=True, exist_ok=True)
@@ -283,6 +284,7 @@ def run_enwik8_suite_and_ood(
         save_best=True,
         seed=42,
         amp_mode="auto",
+        use_triton=use_triton,
     )
 
     print(f"\n{'='*80}\n[{suite_name.upper()}] scale={scale} | models={len(cfg_names)} | steps={tcfg.steps} | bs={tcfg.batch_size}x{tcfg.grad_accum}\n{'='*80}", flush=True)
@@ -538,6 +540,7 @@ def main() -> None:
     parser.add_argument("--data-dir", type=str, default="data")
     parser.add_argument("--parts", type=str, default="mqar,small6,base,longctx")
     parser.add_argument("--smoke", action="store_true", help="Run tiny 5-step smoke test of all 4 parts.")
+    parser.add_argument("--use-triton", action="store_true", help="Enable GPU Triton G2 kernels (2.3x-3.5x faster, -38% VRAM).")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent
@@ -597,6 +600,7 @@ def main() -> None:
                 device=device,
                 run_ac_for=[],
                 smoke=args.smoke,
+                use_triton=args.use_triton,
             )
 
         if "base" in parts:
@@ -624,6 +628,7 @@ def main() -> None:
                 device=device,
                 run_ac_for=["V5_Hippocampus_OOD_BF16", "V5_Hippocampus_OOD_BitNet", "V5_Transformer_Episodic_BF16", "V5_Delta_Flat_BF16"],
                 smoke=args.smoke,
+                use_triton=args.use_triton,
             )
 
         if "longctx" in parts:

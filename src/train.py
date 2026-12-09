@@ -41,6 +41,7 @@ class TrainConfig:
     seed: int = 42
     amp_mode: str = "auto"      # "auto", "bf16", "fp16", "fp32"
     use_compile: bool = False
+    use_triton: bool = False    # V5 GPU Triton G2 (SRAM Delta + fused STE BitLinear + TritonRMSNorm)
 
 
 def resolve_amp(device: torch.device, amp_mode: str) -> Tuple[Optional[torch.dtype], bool]:
@@ -234,6 +235,19 @@ def train_and_evaluate(
     prior_mb = float(prior_full.deployed_size_mb()) if (raw_model.needs_prior() and prior_full is not None and hasattr(prior_full, "deployed_size_mb")) else 0.0
     size_info["prior_deployed_mb"] = round(prior_mb, 3)
     size_info["total_deployed_mb"] = round(size_info["packed_size_mb"] + prior_mb, 3)
+
+    if train_cfg.use_triton and device.type == "cuda":
+        try:
+            from gpu_triton import accelerate_v5_model
+
+            t_stats = accelerate_v5_model(raw_model, mode="train", dot_precision="tf32")
+            print(
+                f"[triton-g2] Activated GPU Triton training kernels "
+                f"(delta={t_stats['n_delta_mixers']}, bitlin={t_stats['n_bitlinears']}, rmsnorm={t_stats['n_rmsnorms']})",
+                flush=True,
+            )
+        except Exception as exc:
+            print(f"[triton-g2] Fallback to standard PyTorch kernels: {exc}", flush=True)
 
     amp_dtype, use_scaler = resolve_amp(device, train_cfg.amp_mode)
     amp_label = str(amp_dtype).replace("torch.", "") if amp_dtype is not None else "fp32"
