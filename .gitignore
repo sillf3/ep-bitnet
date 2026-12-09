@@ -27,3 +27,10 @@ paper/*.aux
 paper/*.log
 paper/*.out
 paper/*.toc
+
+# Compiled C++ binaries, exported binary models, scratch archives & zstd dicts
+*.exe
+*.epzmodel
+*.epz
+*.f32
+*.dict
