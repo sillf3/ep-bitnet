@@ -39,7 +39,11 @@ g++ -O3 -march=native -fopenmp -std=c++20 -Wall -Wextra -Wno-unused-parameter \
 ./epzip_cpp/epzip.exe compress   results/v5_cpu_epzip/epzip_v5_base12m.epzmodel input.txt output.epz avx512 1
 ./epzip_cpp/epzip.exe decompress results/v5_cpu_epzip/epzip_v5_base12m.epzmodel output.epz recovered.txt avx512 1
 
-# 4. Run full 5-gate automated acceptance suite
+# 4. Pure CPU autoregressive byte generation (5.8K-7.7K bytes/s) & persistent-hippocampus REPL
+./epzip_cpp/epzip.exe generate results/v5_cpu_epzip/epzip_v5_base12m.epzmodel "In computer science, " 512 0.8 32 avx512 42
+./epzip_cpp/epzip.exe repl     results/v5_cpu_epzip/epzip_v5_base12m.epzmodel 400 0.75 32 avx512
+
+# 5. Run full 5-gate automated acceptance suite
 python epzip_cpp/verify_and_bench_epzip.py
 ```
 
