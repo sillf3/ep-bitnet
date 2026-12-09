@@ -1312,6 +1312,84 @@ int cmd_generate(const std::string& model_path, const std::string& prompt,
     return 0;
 }
 
+// ============================================================================
+// Subcommand 8: repl (Interactive persistent-hippocampus continuation loop!)
+// Type any text to continue; type /reset to clear hippocampus state, /quit to exit.
+// ============================================================================
+int cmd_repl(const std::string& model_path, int max_new_bytes, float temperature,
+             int top_k, GemvBackend backend) {
+    EPZipModel m;
+    auto tl0 = Clock::now();
+    if (!m.load(model_path, backend == GemvBackend::FP32_SIMD)) {
+        std::fprintf(stderr, "Failed to load %s\n", model_path.c_str());
+        return 1;
+    }
+    double load_ms = std::chrono::duration<double, std::milli>(Clock::now() - tl0).count();
+    auto st = m.init_state();
+    float logits[256];
+    std::mt19937 rng(static_cast<uint32_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
+    std::uniform_real_distribution<double> uni(0.0, 1.0);
+    int idx_buf[256];
+    double probs[256];
+
+    std::printf("EP-BitNet v5 Interactive REPL (%s, loaded in %.1f ms)\n", backend_name(backend), load_ms);
+    std::printf("Type any prompt and press Enter to continue (commands: /reset, /quit)\n");
+    std::string line;
+    while (true) {
+        std::printf("\n>>> ");
+        std::fflush(stdout);
+        if (!std::getline(std::cin, line)) break;
+        if (line == "/quit" || line == "/exit") break;
+        if (line == "/reset") {
+            st = m.init_state();
+            std::printf("[Hippocampus state reset to 0]\n");
+            continue;
+        }
+        if (line.empty()) continue;
+
+        auto tp0 = Clock::now();
+        for (unsigned char ch : line) {
+            m.forward_step(static_cast<int>(ch), st, logits, backend, 1);
+        }
+        double pre_ms = std::chrono::duration<double, std::milli>(Clock::now() - tp0).count();
+
+        std::string gen;
+        gen.reserve(max_new_bytes);
+        auto tg0 = Clock::now();
+        for (int step = 0; step < max_new_bytes; ++step) {
+            float inv_t = 1.0f / std::max(temperature, 1e-4f);
+            float scaled[256];
+            for (int v = 0; v < 256; ++v) { scaled[v] = logits[v] * inv_t; idx_buf[v] = v; }
+            int k_use = (top_k > 0 && top_k < 256) ? top_k : 256;
+            if (k_use < 256) {
+                std::nth_element(idx_buf, idx_buf + k_use, idx_buf + 256,
+                                 [&](int a, int b) { return scaled[a] > scaled[b]; });
+            }
+            float mx = scaled[idx_buf[0]];
+            for (int j = 1; j < k_use; ++j) if (scaled[idx_buf[j]] > mx) mx = scaled[idx_buf[j]];
+            double s = 0.0;
+            for (int j = 0; j < k_use; ++j) {
+                probs[j] = std::exp(static_cast<double>(scaled[idx_buf[j]] - mx));
+                s += probs[j];
+            }
+            double r = uni(rng) * s, cdf = 0.0;
+            int next_b = idx_buf[k_use - 1];
+            for (int j = 0; j < k_use; ++j) {
+                cdf += probs[j];
+                if (r <= cdf) { next_b = idx_buf[j]; break; }
+            }
+            gen.push_back(static_cast<char>(next_b));
+            m.forward_step(next_b, st, logits, backend, 1);
+        }
+        double gen_s = std::chrono::duration<double>(Clock::now() - tg0).count();
+        double bps = static_cast<double>(max_new_bytes) / std::max(gen_s, 1e-9);
+        std::printf("%s%s\n", line.c_str(), gen.c_str());
+        std::printf("[step_total=%d B | prefill=%.2f ms | gen=%d B in %.3fs => %.0f byte-tok/s (~%.0f BPE-tok/s)]\n",
+                    st.step_idx, pre_ms, max_new_bytes, gen_s, bps, bps / 4.0);
+    }
+    return 0;
+}
+
 } // namespace epzip
 
 int main(int argc, char** argv) {
@@ -1325,7 +1403,8 @@ int main(int argc, char** argv) {
             "  epzip decompress    <model.epzmodel> <in.epz> <out> [backend] [threads]\n"
             "  epzip bench-e2e     <model.epzmodel> <in> [max_bytes] [backend] [threads]\n"
             "  epzip bench-batch   <model.epzmodel> <in> <streams> <chunk_bytes> [backend]\n"
-            "  epzip generate      <model.epzmodel> <prompt> [max_new_bytes] [temp] [top_k] [backend] [seed]\n");
+            "  epzip generate      <model.epzmodel> <prompt> [max_new_bytes] [temp] [top_k] [backend] [seed]\n"
+            "  epzip repl          <model.epzmodel> [max_new_bytes=400] [temp=0.75] [top_k=32] [backend]\n");
         return 1;
     }
     std::string cmd = argv[1];
@@ -1362,6 +1441,12 @@ int main(int argc, char** argv) {
         GemvBackend b = (argc >= 8) ? parse_backend(argv[7]) : parse_backend("auto");
         uint32_t seed = (argc >= 9) ? static_cast<uint32_t>(std::strtoul(argv[8], nullptr, 10)) : 42u;
         return cmd_generate(argv[2], prompt, max_new, temp, top_k, b, seed);
+    } else if (cmd == "repl" && argc >= 3) {
+        int max_new = (argc >= 4) ? std::atoi(argv[3]) : 400;
+        float temp = (argc >= 5) ? static_cast<float>(std::atof(argv[4])) : 0.75f;
+        int top_k = (argc >= 6) ? std::atoi(argv[5]) : 32;
+        GemvBackend b = (argc >= 7) ? parse_backend(argv[6]) : parse_backend("auto");
+        return cmd_repl(argv[2], max_new, temp, top_k, b);
     }
     std::fprintf(stderr, "Unknown command or missing args: %s\n", cmd.c_str());
     return 1;
