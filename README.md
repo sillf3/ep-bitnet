@@ -1,7 +1,8 @@
 # EP-BitNet: A 3.35 MB 1.58-Bit Complementary-Learning-Systems Byte Language Model with Recurrent Latent Reasoning, Speculative Decoding, and Native AVX-512 / Triton Co-Design
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25055814.svg)](https://doi.org/10.5281/zenodo.25055814)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Technical Report](https://img.shields.io/badge/Technical%20Report-18--Page%20PDF-b31b1b.svg)](paper_arxiv/EP_BitNet_Technical_Report.pdf)
+[![Technical Report](https://img.shields.io/badge/Technical%20Report-19--Page%20PDF-b31b1b.svg)](paper_arxiv/EP_BitNet_Technical_Report.pdf)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](https://pytorch.org/)
 [![C++20 AVX-512](https://img.shields.io/badge/C%2B%2B20%20epzip-10.14x%20vs%20FP32%20%7C%20348.5%20GOPS-0284C7.svg)](epzip_cpp/README.md)
 [![GPU Triton G2](https://img.shields.io/badge/Blackwell%20Triton%20G2-18.53x%20Delta%20%7C%20105.6%20KB%2Fs-16A34A.svg)](gpu_triton/README.md)
@@ -23,7 +24,7 @@ All experiments, ablations, and benchmarks in this repository were trained and v
 
 ### Quick Navigation
 
-- **Full-Stack Technical Report (18-Page PDF)**: [`paper_arxiv/EP_BitNet_Technical_Report.pdf`](paper_arxiv/EP_BitNet_Technical_Report.pdf) | LaTeX Source: [`paper_arxiv/main.tex`](paper_arxiv/main.tex) | arXiv Source Bundle: [`paper_arxiv/EP_BitNet_arXiv_Submission.zip`](paper_arxiv/EP_BitNet_arXiv_Submission.zip)
+- **Full-Stack Technical Report (19-Page PDF)**: [`paper_arxiv/EP_BitNet_Technical_Report.pdf`](paper_arxiv/EP_BitNet_Technical_Report.pdf) | **Zenodo Preprint DOI**: [`10.5281/zenodo.25055814`](https://doi.org/10.5281/zenodo.25055814) | LaTeX Source: [`paper_arxiv/main.tex`](paper_arxiv/main.tex) | Source Bundle: [`paper_arxiv/EP_BitNet_arXiv_Submission.zip`](paper_arxiv/EP_BitNet_arXiv_Submission.zip)
 - **Native C++20 Edge Engine (`epzip`, EPZ2 + `3L`)**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | Acceptance Report: [`results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md`](results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md)
 - **GPU `Triton G2` Kernel Suite (`gpu_triton`)**: [`gpu_triton/README.md`](gpu_triton/README.md) | Acceptance Report: [`results/v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md`](results/v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md)
 - **Milestone Experiment Reports & Raw JSON Logs**:
@@ -236,8 +237,12 @@ If you find EP-BitNet, the C++20 `epzip` 2-bit SIMD codec, or the Blackwell `Tri
   title         = {EP-BitNet: A 3.35 MB 1.58-Bit Complementary-Learning-Systems Byte Language Model with Recurrent Latent Reasoning, Speculative Decoding, and Native AVX-512 / Triton Co-Design},
   author        = {Minghao Yin},
   year          = {2026},
-  howpublished  = {Technical Report, University of Electronic Science and Technology of China (UESTC)},
-  url           = {https://github.com/sillf3/ep-bitnet}
+  month         = dec,
+  publisher     = {Zenodo},
+  version       = {v6.0},
+  doi           = {10.5281/zenodo.25055814},
+  url           = {https://doi.org/10.5281/zenodo.25055814},
+  note          = {Technical Report, University of Electronic Science and Technology of China (UESTC). Code: https://github.com/sillf3/ep-bitnet}
 }
 ```
 
