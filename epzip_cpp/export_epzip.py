@@ -83,17 +83,26 @@ def export_model(
     ood_gate_threshold = float(cfg.get("ood_gate_threshold", 1.4))
     ood_gate_slope = float(cfg.get("ood_gate_slope", 2.5))
     ood_neural_damp = float(cfg.get("ood_neural_damp", 0.55))
+    fix_episodic_entropy = 1 if cfg.get("fix_episodic_entropy", False) else 0
+    ood_src_str = str(cfg.get("ood_gate_source", "auto"))
+    if ood_src_str == "neural" or (ood_src_str == "auto" and not use_static):
+        ood_gate_source = 1
+    else:
+        ood_gate_source = 0
+    episodic_long_window = int(cfg.get("episodic_long_window", 0))
+    episodic_long_decay = float(cfg.get("episodic_long_decay", 0.99998))
 
-    prior = CompactByteNgramPrior.load(prior_path, map_location="cpu") if use_static else None
+    prior = CompactByteNgramPrior.load(prior_path, map_location="cpu") if (use_static and prior_path is not None) else None
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     bit_bytes_total = 0
     misc_bytes_total = 0
     prior_bytes_total = 0
 
+    use_epz2 = bool(fix_episodic_entropy or ood_gate_source == 1 or episodic_long_window > 0)
     with open(out_path, "wb") as f:
-        # Magic + Version
-        f.write(b"EPZ1")
+        # Magic + Version (EPZ1 for legacy V5, EPZ2 for V5.1 + Dual-Scale + Neural OOD)
+        f.write(b"EPZ2" if use_epz2 else b"EPZ1")
         # 12 int32 + 5 float32
         header_i = struct.pack(
             "<12i",
@@ -120,6 +129,8 @@ def export_model(
         )
         f.write(header_i)
         f.write(header_f)
+        if use_epz2:
+            f.write(struct.pack("<3if", fix_episodic_entropy, ood_gate_source, episodic_long_window, episodic_long_decay))
 
         # Static CompactByteNgramPrior section
         if prior is not None:
@@ -244,10 +255,11 @@ def export_model(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Export V5-Hippocampus BitNet to binary .epzmodel")
     parser.add_argument("--ckpt", type=str, required=True)
-    parser.add_argument("--prior", type=str, required=True)
+    parser.add_argument("--prior", type=str, default="")
     parser.add_argument("--out", type=str, required=True)
     args = parser.parse_args()
-    export_model(Path(args.ckpt), Path(args.prior), Path(args.out))
+    prior_p = Path(args.prior) if args.prior else None
+    export_model(Path(args.ckpt), prior_p, Path(args.out))
 
 
 if __name__ == "__main__":

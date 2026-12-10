@@ -734,6 +734,9 @@ class TritonBitLinearTrain(nn.Module):
         else:
             x_q = fused_act_quant_ste(x, self.eps)
         if self.training:
+            if getattr(self, "_cached_wq", None) is not None:
+                self._cached_wq = None
+                self._cached_wq_ver = -1
             w_q = fused_weight_ternary_ste(self.weight, self.eps, out_dtype=x_q.dtype)
         else:
             ver = self.weight._version

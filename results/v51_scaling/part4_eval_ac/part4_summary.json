@@ -1,0 +1,1871 @@
+{
+  "ood_bpb_L2048": {
+    "base_Ext_RoPE_Transformer_BF16": {
+      "enwik8_test": {
+        "bpb": 1.33,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "cpython_stdlib": {
+        "bpb": 2.1725,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "pg19_literature": {
+        "bpb": 2.6216,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "schemastore_json": {
+        "bpb": 3.0478,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "chinese_utf8_lit": {
+        "bpb": 5.0937,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      }
+    },
+    "base_Ext_GatedDeltaNet_BF16": {
+      "enwik8_test": {
+        "bpb": 1.3399,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "cpython_stdlib": {
+        "bpb": 2.4752,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "pg19_literature": {
+        "bpb": 2.5609,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "schemastore_json": {
+        "bpb": 3.4443,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "chinese_utf8_lit": {
+        "bpb": 5.1575,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      }
+    },
+    "base_V51_Hipp_BF16": {
+      "enwik8_test": {
+        "bpb": 1.2777,
+        "prior_gate": 0.031,
+        "epi_gate": 0.083,
+        "ood_tau": 0.02,
+        "eval_bytes": 260096
+      },
+      "cpython_stdlib": {
+        "bpb": 2.0598,
+        "prior_gate": 0.009,
+        "epi_gate": 0.361,
+        "ood_tau": 0.296,
+        "eval_bytes": 260096
+      },
+      "pg19_literature": {
+        "bpb": 2.453,
+        "prior_gate": 0.011,
+        "epi_gate": 0.103,
+        "ood_tau": 0.029,
+        "eval_bytes": 260096
+      },
+      "schemastore_json": {
+        "bpb": 2.1683,
+        "prior_gate": 0.009,
+        "epi_gate": 0.524,
+        "ood_tau": 0.477,
+        "eval_bytes": 260096
+      },
+      "chinese_utf8_lit": {
+        "bpb": 4.4294,
+        "prior_gate": 0.071,
+        "epi_gate": 0.715,
+        "ood_tau": 0.651,
+        "eval_bytes": 260096
+      }
+    },
+    "base_V51_Hipp_BitNet": {
+      "enwik8_test": {
+        "bpb": 1.3413,
+        "prior_gate": 0.049,
+        "epi_gate": 0.099,
+        "ood_tau": 0.02,
+        "eval_bytes": 260096
+      },
+      "cpython_stdlib": {
+        "bpb": 2.1013,
+        "prior_gate": 0.013,
+        "epi_gate": 0.375,
+        "ood_tau": 0.296,
+        "eval_bytes": 260096
+      },
+      "pg19_literature": {
+        "bpb": 2.4758,
+        "prior_gate": 0.021,
+        "epi_gate": 0.107,
+        "ood_tau": 0.029,
+        "eval_bytes": 260096
+      },
+      "schemastore_json": {
+        "bpb": 2.1888,
+        "prior_gate": 0.012,
+        "epi_gate": 0.535,
+        "ood_tau": 0.477,
+        "eval_bytes": 260096
+      },
+      "chinese_utf8_lit": {
+        "bpb": 4.3571,
+        "prior_gate": 0.085,
+        "epi_gate": 0.713,
+        "ood_tau": 0.651,
+        "eval_bytes": 260096
+      }
+    },
+    "base_V51_ZeroStatic_NoOODGate": {
+      "enwik8_test": {
+        "bpb": 1.3479,
+        "prior_gate": 0.0,
+        "epi_gate": 0.092,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "cpython_stdlib": {
+        "bpb": 2.132,
+        "prior_gate": 0.0,
+        "epi_gate": 0.149,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "pg19_literature": {
+        "bpb": 2.6096,
+        "prior_gate": 0.0,
+        "epi_gate": 0.078,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "schemastore_json": {
+        "bpb": 2.7089,
+        "prior_gate": 0.0,
+        "epi_gate": 0.169,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "chinese_utf8_lit": {
+        "bpb": 4.1738,
+        "prior_gate": 0.0,
+        "epi_gate": 0.28,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      }
+    },
+    "base_V51_ZeroStatic_BitNet": {
+      "enwik8_test": {
+        "bpb": 1.3474,
+        "prior_gate": 0.0,
+        "epi_gate": 0.1,
+        "ood_tau": 0.009,
+        "eval_bytes": 260096
+      },
+      "cpython_stdlib": {
+        "bpb": 2.0924,
+        "prior_gate": 0.0,
+        "epi_gate": 0.31,
+        "ood_tau": 0.205,
+        "eval_bytes": 260096
+      },
+      "pg19_literature": {
+        "bpb": 2.6085,
+        "prior_gate": 0.0,
+        "epi_gate": 0.099,
+        "ood_tau": 0.026,
+        "eval_bytes": 260096
+      },
+      "schemastore_json": {
+        "bpb": 2.2807,
+        "prior_gate": 0.0,
+        "epi_gate": 0.506,
+        "ood_tau": 0.446,
+        "eval_bytes": 260096
+      },
+      "chinese_utf8_lit": {
+        "bpb": 4.1813,
+        "prior_gate": 0.0,
+        "epi_gate": 0.463,
+        "ood_tau": 0.264,
+        "eval_bytes": 260096
+      }
+    },
+    "large_Ext_GatedDeltaNet_BF16": {
+      "enwik8_test": {
+        "bpb": 1.2876,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "cpython_stdlib": {
+        "bpb": 2.3716,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "pg19_literature": {
+        "bpb": 2.5239,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "schemastore_json": {
+        "bpb": 3.3427,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      },
+      "chinese_utf8_lit": {
+        "bpb": 5.1546,
+        "prior_gate": 0.0,
+        "epi_gate": 0.0,
+        "ood_tau": 0.0,
+        "eval_bytes": 260096
+      }
+    },
+    "large_V51_Hipp_BF16": {
+      "enwik8_test": {
+        "bpb": 1.2355,
+        "prior_gate": 0.03,
+        "epi_gate": 0.072,
+        "ood_tau": 0.02,
+        "eval_bytes": 260096
+      },
+      "cpython_stdlib": {
+        "bpb": 2.0173,
+        "prior_gate": 0.006,
+        "epi_gate": 0.348,
+        "ood_tau": 0.296,
+        "eval_bytes": 260096
+      },
+      "pg19_literature": {
+        "bpb": 2.3934,
+        "prior_gate": 0.011,
+        "epi_gate": 0.091,
+        "ood_tau": 0.029,
+        "eval_bytes": 260096
+      },
+      "schemastore_json": {
+        "bpb": 2.1422,
+        "prior_gate": 0.008,
+        "epi_gate": 0.521,
+        "ood_tau": 0.477,
+        "eval_bytes": 260096
+      },
+      "chinese_utf8_lit": {
+        "bpb": 4.4611,
+        "prior_gate": 0.065,
+        "epi_gate": 0.725,
+        "ood_tau": 0.651,
+        "eval_bytes": 260096
+      }
+    },
+    "large_V51_Hipp_BitNet": {
+      "enwik8_test": {
+        "bpb": 1.2873,
+        "prior_gate": 0.041,
+        "epi_gate": 0.085,
+        "ood_tau": 0.02,
+        "eval_bytes": 260096
+      },
+      "cpython_stdlib": {
+        "bpb": 2.0629,
+        "prior_gate": 0.008,
+        "epi_gate": 0.36,
+        "ood_tau": 0.296,
+        "eval_bytes": 260096
+      },
+      "pg19_literature": {
+        "bpb": 2.3912,
+        "prior_gate": 0.016,
+        "epi_gate": 0.107,
+        "ood_tau": 0.029,
+        "eval_bytes": 260096
+      },
+      "schemastore_json": {
+        "bpb": 2.1721,
+        "prior_gate": 0.01,
+        "epi_gate": 0.525,
+        "ood_tau": 0.477,
+        "eval_bytes": 260096
+      },
+      "chinese_utf8_lit": {
+        "bpb": 4.3634,
+        "prior_gate": 0.062,
+        "epi_gate": 0.723,
+        "ood_tau": 0.651,
+        "eval_bytes": 260096
+      }
+    }
+  },
+  "enwik8_full5mb_L2048": {
+    "small6_V51_Hipp_BF16": 1.3982,
+    "small6_V51_Hipp_BitNet": 1.4819,
+    "base_V51_Hipp_BF16": 1.3403,
+    "base_V51_Hipp_BitNet": 1.4025,
+    "base_V51_ZeroStatic_BitNet": 1.4009,
+    "large_V51_Hipp_BF16": 1.2992,
+    "large_V51_Hipp_BitNet": 1.3487
+  },
+  "epz2_exports": {
+    "small6_V51_Hipp_BitNet": {
+      "out_path": "D:\\Gemini\\\u4fe1\u901a\\ep_bitnet_exp\\results\\v51_scaling\\part4_eval_ac\\small6_V51_Hipp_BitNet.epzmodel",
+      "d_model": 256,
+      "n_layers": 6,
+      "n_heads": 4,
+      "ffn_hidden": 704,
+      "bitlinear_2bit_mb": 1.242,
+      "misc_fp32_mb": 1.089,
+      "static_prior_mb": 1.407,
+      "total_file_mb": 3.738,
+      "t0_logit_err": 7.62939453125e-06,
+      "mean_logit_err": 0.03827822953462601,
+      "pt_bpb_512": 1.66,
+      "cpp_bpb_512": 1.6616,
+      "bpb_diff_512": 0.001581,
+      "avx512_1c_Bps": 5441.0,
+      "fp32_1c_Bps": 3178.4,
+      "speedup_1c_vs_fp32": 1.71,
+      "avx512_16s_Bps": 35207.3,
+      "prof_us": {
+        "static": 0.4,
+        "epi": 3.2,
+        "bitlinear": 143.4,
+        "delta": 16.4,
+        "norms_head": 18.2,
+        "ac": 0.6
+      }
+    },
+    "base_V51_Hipp_BitNet": {
+      "out_path": "D:\\Gemini\\\u4fe1\u901a\\ep_bitnet_exp\\results\\v51_scaling\\part4_eval_ac\\base_V51_Hipp_BitNet.epzmodel",
+      "d_model": 384,
+      "n_layers": 6,
+      "n_heads": 6,
+      "ffn_hidden": 1024,
+      "bitlinear_2bit_mb": 2.742,
+      "misc_fp32_mb": 1.663,
+      "static_prior_mb": 1.407,
+      "total_file_mb": 5.813,
+      "t0_logit_err": 5.7220458984375e-06,
+      "mean_logit_err": 0.03686776012182236,
+      "pt_bpb_512": 1.5186,
+      "cpp_bpb_512": 1.5178,
+      "bpb_diff_512": 0.000855,
+      "avx512_1c_Bps": 5079.1,
+      "fp32_1c_Bps": 988.9,
+      "speedup_1c_vs_fp32": 5.14,
+      "avx512_16s_Bps": 44975.5,
+      "prof_us": {
+        "static": 0.4,
+        "epi": 2.7,
+        "bitlinear": 150.0,
+        "delta": 20.9,
+        "norms_head": 21.2,
+        "ac": 0.5
+      }
+    },
+    "base_V51_ZeroStatic_BitNet": {
+      "out_path": "D:\\Gemini\\\u4fe1\u901a\\ep_bitnet_exp\\results\\v51_scaling\\part4_eval_ac\\base_V51_ZeroStatic_BitNet.epzmodel",
+      "d_model": 384,
+      "n_layers": 6,
+      "n_heads": 6,
+      "ffn_hidden": 1024,
+      "bitlinear_2bit_mb": 2.742,
+      "misc_fp32_mb": 1.607,
+      "static_prior_mb": 0.0,
+      "total_file_mb": 4.35,
+      "t0_logit_err": 7.62939453125e-06,
+      "mean_logit_err": 0.03409990295767784,
+      "pt_bpb_512": 1.5806,
+      "cpp_bpb_512": 1.5811,
+      "bpb_diff_512": 0.000519,
+      "avx512_1c_Bps": 5137.1,
+      "fp32_1c_Bps": 968.2,
+      "speedup_1c_vs_fp32": 5.31,
+      "avx512_16s_Bps": 44987.8,
+      "prof_us": {
+        "static": 0.0,
+        "epi": 2.7,
+        "bitlinear": 149.7,
+        "delta": 20.5,
+        "norms_head": 20.0,
+        "ac": 0.5
+      }
+    },
+    "large_V51_Hipp_BitNet": {
+      "out_path": "D:\\Gemini\\\u4fe1\u901a\\ep_bitnet_exp\\results\\v51_scaling\\part4_eval_ac\\large_V51_Hipp_BitNet.epzmodel",
+      "d_model": 512,
+      "n_layers": 8,
+      "n_heads": 8,
+      "ffn_hidden": 1408,
+      "bitlinear_2bit_mb": 6.625,
+      "misc_fp32_mb": 2.636,
+      "static_prior_mb": 1.407,
+      "total_file_mb": 10.668,
+      "t0_logit_err": 5.7220458984375e-06,
+      "mean_logit_err": 0.0346105694770813,
+      "pt_bpb_512": 1.4833,
+      "cpp_bpb_512": 1.4825,
+      "bpb_diff_512": 0.000794,
+      "avx512_1c_Bps": 3233.1,
+      "fp32_1c_Bps": 318.7,
+      "speedup_1c_vs_fp32": 10.14,
+      "avx512_16s_Bps": 27190.9,
+      "prof_us": {
+        "static": 0.4,
+        "epi": 2.6,
+        "bitlinear": 233.3,
+        "delta": 37.3,
+        "norms_head": 34.0,
+        "ac": 0.4
+      }
+    }
+  },
+  "large_kernel_bench": "=== EP-BitNet v5 CPU BitLinear Microbenchmark (threads=1, d_model=512, ffn=1408) ===\nMatrix         | Shape(MxK)  | Backend         |  Time (us) |       GOPS | vs FP32_SIMD |     MaxErr\n-------------------------------------------------------------------------------------------------\nQKV_Fused      | 1536x512    | SCALAR_TERNARY  |    2792.21 |       0.56 |       0.01x |   0.00e+00\nQKV_Fused      | 1536x512    | FP32_SIMD       |      25.48 |      61.73 |       1.00x |   4.77e-07\nQKV_Fused      | 1536x512    | AVX2_VPSIGNB    |      11.23 |     140.12 |       2.27x |   0.00e+00\nQKV_Fused      | 1536x512    | AVX2_TMAC_LUT   |       9.60 |     163.86 |       2.65x |   0.00e+00\nQKV_Fused      | 1536x512    | AVX512_VNNI     |       5.59 |     281.23 |       4.56x |   0.00e+00\n-------------------------------------------------------------------------------------------------\nG_Proj         | 512x512     | SCALAR_TERNARY  |     888.17 |       0.59 |       0.01x |   0.00e+00\nG_Proj         | 512x512     | FP32_SIMD       |       8.84 |      59.28 |       1.00x |   4.77e-07\nG_Proj         | 512x512     | AVX2_VPSIGNB    |       5.15 |     101.78 |       1.72x |   0.00e+00\nG_Proj         | 512x512     | AVX2_TMAC_LUT   |       4.97 |     105.54 |       1.78x |   0.00e+00\nG_Proj         | 512x512     | AVX512_VNNI     |       3.31 |     158.54 |       2.67x |   0.00e+00\n-------------------------------------------------------------------------------------------------\nGateUp_Fused   | 2816x512    | SCALAR_TERNARY  |    5030.91 |       0.57 |       0.01x |   0.00e+00\nGateUp_Fused   | 2816x512    | FP32_SIMD       |      45.63 |      63.19 |       1.00x |   4.77e-07\nGateUp_Fused   | 2816x512    | AVX2_VPSIGNB    |      18.48 |     156.08 |       2.47x |   0.00e+00\nGateUp_Fused   | 2816x512    | AVX2_TMAC_LUT   |      15.24 |     189.20 |       2.99x |   0.00e+00\nGateUp_Fused   | 2816x512    | AVX512_VNNI     |       8.27 |     348.52 |       5.52x |   0.00e+00\n-------------------------------------------------------------------------------------------------\nDown_Proj      | 512x1408    | SCALAR_TERNARY  |    2493.12 |       0.58 |       0.01x |   0.00e+00\nDown_Proj      | 512x1408    | FP32_SIMD       |      22.94 |      62.84 |       1.00x |   5.36e-07\nDown_Proj      | 512x1408    | AVX2_VPSIGNB    |       9.62 |     149.86 |       2.38x |   0.00e+00\nDown_Proj      | 512x1408    | AVX2_TMAC_LUT   |       9.84 |     146.56 |       2.33x |   0.00e+00\nDown_Proj      | 512x1408    | AVX512_VNNI     |       5.05 |     285.45 |       4.54x |   0.00e+00\n-------------------------------------------------------------------------------------------------",
+  "multiscale_ac": {
+    "1KB": {
+      "enwik8_test": {
+        "external": {
+          "gzip_9": {
+            "bytes": 620,
+            "bpb": 4.8438
+          },
+          "bzip2_9": {
+            "bytes": 699,
+            "bpb": 5.4609
+          },
+          "lzma_9": {
+            "bytes": 672,
+            "bpb": 5.25
+          },
+          "zstd_19_cold": {
+            "bytes": 624,
+            "bpb": 4.875
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 345,
+            "bpb": 2.6953
+          },
+          "ppmd_o8": {
+            "packed_bytes": 563,
+            "packed_bpb": 4.3984,
+            "archive_bytes": 685,
+            "archive_bpb": 5.3516,
+            "enc_s": 0.0219,
+            "dec_s": 0.0154
+          },
+          "ppmd_o16": {
+            "packed_bytes": 564,
+            "packed_bpb": 4.4062,
+            "archive_bytes": 686,
+            "archive_bpb": 5.3594,
+            "enc_s": 0.0155,
+            "dec_s": 0.0178
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 155,
+            "archive_bytes": 167,
+            "bpb": 1.2109,
+            "enc_Bps": 3531.9,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 155,
+            "archive_bytes": 167,
+            "bpb": 1.2109,
+            "enc_Bps": 3619.2,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 161,
+            "archive_bytes": 173,
+            "bpb": 1.2578,
+            "enc_Bps": 4459.7,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 150,
+            "archive_bytes": 162,
+            "bpb": 1.1719,
+            "enc_Bps": 964.2,
+            "sha256_exact": true
+          }
+        }
+      },
+      "cpython_stdlib": {
+        "external": {
+          "gzip_9": {
+            "bytes": 531,
+            "bpb": 4.1484
+          },
+          "bzip2_9": {
+            "bytes": 603,
+            "bpb": 4.7109
+          },
+          "lzma_9": {
+            "bytes": 632,
+            "bpb": 4.9375
+          },
+          "zstd_19_cold": {
+            "bytes": 551,
+            "bpb": 4.3047
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 438,
+            "bpb": 3.4219
+          },
+          "ppmd_o8": {
+            "packed_bytes": 498,
+            "packed_bpb": 3.8906,
+            "archive_bytes": 620,
+            "archive_bpb": 4.8438,
+            "enc_s": 0.026,
+            "dec_s": 0.0142
+          },
+          "ppmd_o16": {
+            "packed_bytes": 497,
+            "packed_bpb": 3.8828,
+            "archive_bytes": 619,
+            "archive_bpb": 4.8359,
+            "enc_s": 0.0159,
+            "dec_s": 0.015
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 324,
+            "archive_bytes": 336,
+            "bpb": 2.5312,
+            "enc_Bps": 4700.5,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 323,
+            "archive_bytes": 335,
+            "bpb": 2.5234,
+            "enc_Bps": 3753.3,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 347,
+            "archive_bytes": 359,
+            "bpb": 2.7109,
+            "enc_Bps": 3479.3,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 311,
+            "archive_bytes": 323,
+            "bpb": 2.4297,
+            "enc_Bps": 1017.2,
+            "sha256_exact": true
+          }
+        }
+      },
+      "pg19_literature": {
+        "external": {
+          "gzip_9": {
+            "bytes": 289,
+            "bpb": 2.2578
+          },
+          "bzip2_9": {
+            "bytes": 330,
+            "bpb": 2.5781
+          },
+          "lzma_9": {
+            "bytes": 348,
+            "bpb": 2.7188
+          },
+          "zstd_19_cold": {
+            "bytes": 287,
+            "bpb": 2.2422
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 260,
+            "bpb": 2.0312
+          },
+          "ppmd_o8": {
+            "packed_bytes": 252,
+            "packed_bpb": 1.9688,
+            "archive_bytes": 374,
+            "archive_bpb": 2.9219,
+            "enc_s": 0.0258,
+            "dec_s": 0.0139
+          },
+          "ppmd_o16": {
+            "packed_bytes": 249,
+            "packed_bpb": 1.9453,
+            "archive_bytes": 371,
+            "archive_bpb": 2.8984,
+            "enc_s": 0.0179,
+            "dec_s": 0.0154
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 224,
+            "archive_bytes": 236,
+            "bpb": 1.75,
+            "enc_Bps": 3411.7,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 222,
+            "archive_bytes": 234,
+            "bpb": 1.7344,
+            "enc_Bps": 4611.0,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 227,
+            "archive_bytes": 239,
+            "bpb": 1.7734,
+            "enc_Bps": 3510.8,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 220,
+            "archive_bytes": 232,
+            "bpb": 1.7188,
+            "enc_Bps": 2272.1,
+            "sha256_exact": true
+          }
+        }
+      },
+      "schemastore_json": {
+        "external": {
+          "gzip_9": {
+            "bytes": 338,
+            "bpb": 2.6406
+          },
+          "bzip2_9": {
+            "bytes": 410,
+            "bpb": 3.2031
+          },
+          "lzma_9": {
+            "bytes": 412,
+            "bpb": 3.2188
+          },
+          "zstd_19_cold": {
+            "bytes": 349,
+            "bpb": 2.7266
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 289,
+            "bpb": 2.2578
+          },
+          "ppmd_o8": {
+            "packed_bytes": 313,
+            "packed_bpb": 2.4453,
+            "archive_bytes": 435,
+            "archive_bpb": 3.3984,
+            "enc_s": 0.0202,
+            "dec_s": 0.0139
+          },
+          "ppmd_o16": {
+            "packed_bytes": 307,
+            "packed_bpb": 2.3984,
+            "archive_bytes": 429,
+            "archive_bpb": 3.3516,
+            "enc_s": 0.017,
+            "dec_s": 0.0157
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 264,
+            "archive_bytes": 276,
+            "bpb": 2.0625,
+            "enc_Bps": 3465.7,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 255,
+            "archive_bytes": 267,
+            "bpb": 1.9922,
+            "enc_Bps": 3494.2,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 269,
+            "archive_bytes": 281,
+            "bpb": 2.1016,
+            "enc_Bps": 3643.7,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 252,
+            "archive_bytes": 264,
+            "bpb": 1.9688,
+            "enc_Bps": 1016.7,
+            "sha256_exact": true
+          }
+        }
+      },
+      "chinese_utf8_lit": {
+        "external": {
+          "gzip_9": {
+            "bytes": 657,
+            "bpb": 5.1328
+          },
+          "bzip2_9": {
+            "bytes": 696,
+            "bpb": 5.4375
+          },
+          "lzma_9": {
+            "bytes": 760,
+            "bpb": 5.9375
+          },
+          "zstd_19_cold": {
+            "bytes": 687,
+            "bpb": 5.3672
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 692,
+            "bpb": 5.4062
+          },
+          "ppmd_o8": {
+            "packed_bytes": 604,
+            "packed_bpb": 4.7188,
+            "archive_bytes": 726,
+            "archive_bpb": 5.6719,
+            "enc_s": 0.0232,
+            "dec_s": 0.015
+          },
+          "ppmd_o16": {
+            "packed_bytes": 604,
+            "packed_bpb": 4.7188,
+            "archive_bytes": 726,
+            "archive_bpb": 5.6719,
+            "enc_s": 0.0156,
+            "dec_s": 0.0158
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 553,
+            "archive_bytes": 565,
+            "bpb": 4.3203,
+            "enc_Bps": 3443.6,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 553,
+            "archive_bytes": 565,
+            "bpb": 4.3203,
+            "enc_Bps": 3483.9,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 544,
+            "archive_bytes": 556,
+            "bpb": 4.25,
+            "enc_Bps": 3633.5,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 550,
+            "archive_bytes": 562,
+            "bpb": 4.2969,
+            "enc_Bps": 979.8,
+            "sha256_exact": true
+          }
+        }
+      }
+    },
+    "8KB": {
+      "enwik8_test": {
+        "external": {
+          "gzip_9": {
+            "bytes": 3484,
+            "bpb": 3.4023
+          },
+          "bzip2_9": {
+            "bytes": 3425,
+            "bpb": 3.3447
+          },
+          "lzma_9": {
+            "bytes": 3456,
+            "bpb": 3.375
+          },
+          "zstd_19_cold": {
+            "bytes": 3415,
+            "bpb": 3.335
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 2449,
+            "bpb": 2.3916
+          },
+          "ppmd_o8": {
+            "packed_bytes": 3144,
+            "packed_bpb": 3.0703,
+            "archive_bytes": 3266,
+            "archive_bpb": 3.1895,
+            "enc_s": 0.0272,
+            "dec_s": 0.0143
+          },
+          "ppmd_o16": {
+            "packed_bytes": 3197,
+            "packed_bpb": 3.1221,
+            "archive_bytes": 3319,
+            "archive_bpb": 3.2412,
+            "enc_s": 0.0173,
+            "dec_s": 0.0143
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 1418,
+            "archive_bytes": 1430,
+            "bpb": 1.3848,
+            "enc_Bps": 3369.8,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 1414,
+            "archive_bytes": 1426,
+            "bpb": 1.3809,
+            "enc_Bps": 3258.0,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 1429,
+            "archive_bytes": 1441,
+            "bpb": 1.3955,
+            "enc_Bps": 3315.8,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 1361,
+            "archive_bytes": 1373,
+            "bpb": 1.3291,
+            "enc_Bps": 917.4,
+            "sha256_exact": true
+          }
+        }
+      },
+      "cpython_stdlib": {
+        "external": {
+          "gzip_9": {
+            "bytes": 2802,
+            "bpb": 2.7363
+          },
+          "bzip2_9": {
+            "bytes": 2793,
+            "bpb": 2.7275
+          },
+          "lzma_9": {
+            "bytes": 2844,
+            "bpb": 2.7773
+          },
+          "zstd_19_cold": {
+            "bytes": 2753,
+            "bpb": 2.6885
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 2461,
+            "bpb": 2.4033
+          },
+          "ppmd_o8": {
+            "packed_bytes": 2521,
+            "packed_bpb": 2.4619,
+            "archive_bytes": 2643,
+            "archive_bpb": 2.5811,
+            "enc_s": 0.0199,
+            "dec_s": 0.0144
+          },
+          "ppmd_o16": {
+            "packed_bytes": 2581,
+            "packed_bpb": 2.5205,
+            "archive_bytes": 2703,
+            "archive_bpb": 2.6396,
+            "enc_s": 0.0163,
+            "dec_s": 0.0145
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 2048,
+            "archive_bytes": 2060,
+            "bpb": 2.0,
+            "enc_Bps": 3337.7,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 2043,
+            "archive_bytes": 2055,
+            "bpb": 1.9951,
+            "enc_Bps": 3301.3,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 2061,
+            "archive_bytes": 2073,
+            "bpb": 2.0127,
+            "enc_Bps": 3468.9,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 1985,
+            "archive_bytes": 1997,
+            "bpb": 1.9385,
+            "enc_Bps": 1062.0,
+            "sha256_exact": true
+          }
+        }
+      },
+      "pg19_literature": {
+        "external": {
+          "gzip_9": {
+            "bytes": 3630,
+            "bpb": 3.5449
+          },
+          "bzip2_9": {
+            "bytes": 3419,
+            "bpb": 3.3389
+          },
+          "lzma_9": {
+            "bytes": 3620,
+            "bpb": 3.5352
+          },
+          "zstd_19_cold": {
+            "bytes": 3569,
+            "bpb": 3.4854
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 2838,
+            "bpb": 2.7715
+          },
+          "ppmd_o8": {
+            "packed_bytes": 3192,
+            "packed_bpb": 3.1172,
+            "archive_bytes": 3314,
+            "archive_bpb": 3.2363,
+            "enc_s": 0.0197,
+            "dec_s": 0.0145
+          },
+          "ppmd_o16": {
+            "packed_bytes": 3281,
+            "packed_bpb": 3.2041,
+            "archive_bytes": 3403,
+            "archive_bpb": 3.3232,
+            "enc_s": 0.0156,
+            "dec_s": 0.0147
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 2140,
+            "archive_bytes": 2152,
+            "bpb": 2.0898,
+            "enc_Bps": 3371.6,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 2126,
+            "archive_bytes": 2138,
+            "bpb": 2.0762,
+            "enc_Bps": 4559.6,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 2241,
+            "archive_bytes": 2253,
+            "bpb": 2.1885,
+            "enc_Bps": 4722.9,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 2110,
+            "archive_bytes": 2122,
+            "bpb": 2.0605,
+            "enc_Bps": 1055.9,
+            "sha256_exact": true
+          }
+        }
+      },
+      "schemastore_json": {
+        "external": {
+          "gzip_9": {
+            "bytes": 1678,
+            "bpb": 1.6387
+          },
+          "bzip2_9": {
+            "bytes": 2018,
+            "bpb": 1.9707
+          },
+          "lzma_9": {
+            "bytes": 1740,
+            "bpb": 1.6992
+          },
+          "zstd_19_cold": {
+            "bytes": 1661,
+            "bpb": 1.6221
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 1436,
+            "bpb": 1.4023
+          },
+          "ppmd_o8": {
+            "packed_bytes": 1939,
+            "packed_bpb": 1.8936,
+            "archive_bytes": 2061,
+            "archive_bpb": 2.0127,
+            "enc_s": 0.0219,
+            "dec_s": 0.0147
+          },
+          "ppmd_o16": {
+            "packed_bytes": 2377,
+            "packed_bpb": 2.3213,
+            "archive_bytes": 2499,
+            "archive_bpb": 2.4404,
+            "enc_s": 0.0155,
+            "dec_s": 0.0146
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 1688,
+            "archive_bytes": 1700,
+            "bpb": 1.6484,
+            "enc_Bps": 3352.7,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 1401,
+            "archive_bytes": 1413,
+            "bpb": 1.3682,
+            "enc_Bps": 3283.6,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 1451,
+            "archive_bytes": 1463,
+            "bpb": 1.417,
+            "enc_Bps": 4667.3,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 1389,
+            "archive_bytes": 1401,
+            "bpb": 1.3564,
+            "enc_Bps": 1892.5,
+            "sha256_exact": true
+          }
+        }
+      },
+      "chinese_utf8_lit": {
+        "external": {
+          "gzip_9": {
+            "bytes": 4578,
+            "bpb": 4.4707
+          },
+          "bzip2_9": {
+            "bytes": 4118,
+            "bpb": 4.0215
+          },
+          "lzma_9": {
+            "bytes": 4528,
+            "bpb": 4.4219
+          },
+          "zstd_19_cold": {
+            "bytes": 4462,
+            "bpb": 4.3574
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 4494,
+            "bpb": 4.3887
+          },
+          "ppmd_o8": {
+            "packed_bytes": 4181,
+            "packed_bpb": 4.083,
+            "archive_bytes": 4303,
+            "archive_bpb": 4.2021,
+            "enc_s": 0.0189,
+            "dec_s": 0.0165
+          },
+          "ppmd_o16": {
+            "packed_bytes": 4212,
+            "packed_bpb": 4.1133,
+            "archive_bytes": 4334,
+            "archive_bpb": 4.2324,
+            "enc_s": 0.0172,
+            "dec_s": 0.0157
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 4350,
+            "archive_bytes": 4362,
+            "bpb": 4.248,
+            "enc_Bps": 4707.2,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 4356,
+            "archive_bytes": 4368,
+            "bpb": 4.2539,
+            "enc_Bps": 3325.5,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 4219,
+            "archive_bytes": 4231,
+            "bpb": 4.1201,
+            "enc_Bps": 3340.4,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 4374,
+            "archive_bytes": 4386,
+            "bpb": 4.2715,
+            "enc_Bps": 940.0,
+            "sha256_exact": true
+          }
+        }
+      }
+    },
+    "64KB": {
+      "enwik8_test": {
+        "external": {
+          "gzip_9": {
+            "bytes": 24855,
+            "bpb": 3.0341
+          },
+          "bzip2_9": {
+            "bytes": 22407,
+            "bpb": 2.7352
+          },
+          "lzma_9": {
+            "bytes": 22852,
+            "bpb": 2.7896
+          },
+          "zstd_19_cold": {
+            "bytes": 23647,
+            "bpb": 2.8866
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 19125,
+            "bpb": 2.3346
+          },
+          "ppmd_o8": {
+            "packed_bytes": 20372,
+            "packed_bpb": 2.4868,
+            "archive_bytes": 20494,
+            "archive_bpb": 2.5017,
+            "enc_s": 0.0309,
+            "dec_s": 0.0195
+          },
+          "ppmd_o16": {
+            "packed_bytes": 21037,
+            "packed_bpb": 2.568,
+            "archive_bytes": 21159,
+            "archive_bpb": 2.5829,
+            "enc_s": 0.0325,
+            "dec_s": 0.0194
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 11543,
+            "archive_bytes": 11555,
+            "bpb": 1.4091,
+            "enc_Bps": 3971.9,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 11483,
+            "archive_bytes": 11495,
+            "bpb": 1.4017,
+            "enc_Bps": 3737.1,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 11520,
+            "archive_bytes": 11532,
+            "bpb": 1.4062,
+            "enc_Bps": 3362.5,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 11056,
+            "archive_bytes": 11068,
+            "bpb": 1.3496,
+            "enc_Bps": 1175.5,
+            "sha256_exact": true
+          }
+        }
+      },
+      "cpython_stdlib": {
+        "external": {
+          "gzip_9": {
+            "bytes": 14308,
+            "bpb": 1.7466
+          },
+          "bzip2_9": {
+            "bytes": 12567,
+            "bpb": 1.5341
+          },
+          "lzma_9": {
+            "bytes": 13320,
+            "bpb": 1.626
+          },
+          "zstd_19_cold": {
+            "bytes": 13356,
+            "bpb": 1.6304
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 12542,
+            "bpb": 1.531
+          },
+          "ppmd_o8": {
+            "packed_bytes": 11307,
+            "packed_bpb": 1.3802,
+            "archive_bytes": 11429,
+            "archive_bpb": 1.3951,
+            "enc_s": 0.0255,
+            "dec_s": 0.0168
+          },
+          "ppmd_o16": {
+            "packed_bytes": 11840,
+            "packed_bpb": 1.4453,
+            "archive_bytes": 11962,
+            "archive_bpb": 1.4602,
+            "enc_s": 0.0252,
+            "dec_s": 0.0201
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 13525,
+            "archive_bytes": 13537,
+            "bpb": 1.651,
+            "enc_Bps": 3448.3,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 12215,
+            "archive_bytes": 12227,
+            "bpb": 1.4911,
+            "enc_Bps": 3155.0,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 12175,
+            "archive_bytes": 12187,
+            "bpb": 1.4862,
+            "enc_Bps": 3255.6,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 11945,
+            "archive_bytes": 11957,
+            "bpb": 1.4581,
+            "enc_Bps": 1152.6,
+            "sha256_exact": true
+          }
+        }
+      },
+      "pg19_literature": {
+        "external": {
+          "gzip_9": {
+            "bytes": 24351,
+            "bpb": 2.9725
+          },
+          "bzip2_9": {
+            "bytes": 20582,
+            "bpb": 2.5125
+          },
+          "lzma_9": {
+            "bytes": 22604,
+            "bpb": 2.7593
+          },
+          "zstd_19_cold": {
+            "bytes": 23097,
+            "bpb": 2.8195
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 20412,
+            "bpb": 2.4917
+          },
+          "ppmd_o8": {
+            "packed_bytes": 18941,
+            "packed_bpb": 2.3121,
+            "archive_bytes": 19063,
+            "archive_bpb": 2.327,
+            "enc_s": 0.0253,
+            "dec_s": 0.0206
+          },
+          "ppmd_o16": {
+            "packed_bytes": 19831,
+            "packed_bpb": 2.4208,
+            "archive_bytes": 19953,
+            "archive_bpb": 2.4357,
+            "enc_s": 0.0281,
+            "dec_s": 0.0224
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 16844,
+            "archive_bytes": 16856,
+            "bpb": 2.0562,
+            "enc_Bps": 3267.9,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 16521,
+            "archive_bytes": 16533,
+            "bpb": 2.0167,
+            "enc_Bps": 3254.4,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 17197,
+            "archive_bytes": 17209,
+            "bpb": 2.0992,
+            "enc_Bps": 3388.2,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 16422,
+            "archive_bytes": 16434,
+            "bpb": 2.0046,
+            "enc_Bps": 1042.7,
+            "sha256_exact": true
+          }
+        }
+      },
+      "schemastore_json": {
+        "external": {
+          "gzip_9": {
+            "bytes": 8926,
+            "bpb": 1.0896
+          },
+          "bzip2_9": {
+            "bytes": 9408,
+            "bpb": 1.1484
+          },
+          "lzma_9": {
+            "bytes": 8388,
+            "bpb": 1.0239
+          },
+          "zstd_19_cold": {
+            "bytes": 8313,
+            "bpb": 1.0148
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 7429,
+            "bpb": 0.9069
+          },
+          "ppmd_o8": {
+            "packed_bytes": 7695,
+            "packed_bpb": 0.9393,
+            "archive_bytes": 7817,
+            "archive_bpb": 0.9542,
+            "enc_s": 0.0233,
+            "dec_s": 0.0163
+          },
+          "ppmd_o16": {
+            "packed_bytes": 8601,
+            "packed_bpb": 1.0499,
+            "archive_bytes": 8723,
+            "archive_bpb": 1.0648,
+            "enc_s": 0.0231,
+            "dec_s": 0.0196
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 12162,
+            "archive_bytes": 12174,
+            "bpb": 1.4846,
+            "enc_Bps": 3218.2,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 7906,
+            "archive_bytes": 7918,
+            "bpb": 0.9651,
+            "enc_Bps": 3211.5,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 8130,
+            "archive_bytes": 8142,
+            "bpb": 0.9924,
+            "enc_Bps": 4479.9,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 7837,
+            "archive_bytes": 7849,
+            "bpb": 0.9567,
+            "enc_Bps": 1075.9,
+            "sha256_exact": true
+          }
+        }
+      },
+      "chinese_utf8_lit": {
+        "external": {
+          "gzip_9": {
+            "bytes": 32513,
+            "bpb": 3.9689
+          },
+          "bzip2_9": {
+            "bytes": 26759,
+            "bpb": 3.2665
+          },
+          "lzma_9": {
+            "bytes": 29884,
+            "bpb": 3.6479
+          },
+          "zstd_19_cold": {
+            "bytes": 30331,
+            "bpb": 3.7025
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 30290,
+            "bpb": 3.6975
+          },
+          "ppmd_o8": {
+            "packed_bytes": 26423,
+            "packed_bpb": 3.2255,
+            "archive_bytes": 26545,
+            "archive_bpb": 3.2404,
+            "enc_s": 0.0282,
+            "dec_s": 0.0209
+          },
+          "ppmd_o16": {
+            "packed_bytes": 26746,
+            "packed_bpb": 3.2649,
+            "archive_bytes": 26868,
+            "archive_bpb": 3.2798,
+            "enc_s": 0.0246,
+            "dec_s": 0.0199
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 33934,
+            "archive_bytes": 33946,
+            "bpb": 4.1423,
+            "enc_Bps": 3591.5,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 33829,
+            "archive_bytes": 33841,
+            "bpb": 4.1295,
+            "enc_Bps": 4002.2,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 32423,
+            "archive_bytes": 32435,
+            "bpb": 3.9579,
+            "enc_Bps": 3289.7,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 34005,
+            "archive_bytes": 34017,
+            "bpb": 4.151,
+            "enc_Bps": 1438.2,
+            "sha256_exact": true
+          }
+        }
+      }
+    },
+    "256KB": {
+      "enwik8_test": {
+        "external": {
+          "gzip_9": {
+            "bytes": 94078,
+            "bpb": 2.871
+          },
+          "bzip2_9": {
+            "bytes": 79836,
+            "bpb": 2.4364
+          },
+          "lzma_9": {
+            "bytes": 82440,
+            "bpb": 2.5159
+          },
+          "zstd_19_cold": {
+            "bytes": 85268,
+            "bpb": 2.6022
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 72698,
+            "bpb": 2.2186
+          },
+          "ppmd_o8": {
+            "packed_bytes": 71357,
+            "packed_bpb": 2.1776,
+            "archive_bytes": 71479,
+            "archive_bpb": 2.1814,
+            "enc_s": 0.0446,
+            "dec_s": 0.0363
+          },
+          "ppmd_o16": {
+            "packed_bytes": 74169,
+            "packed_bpb": 2.2635,
+            "archive_bytes": 74291,
+            "archive_bpb": 2.2672,
+            "enc_s": 0.0492,
+            "dec_s": 0.0403
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 43086,
+            "archive_bytes": 43098,
+            "bpb": 1.3149,
+            "enc_Bps": 3367.9,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 42936,
+            "archive_bytes": 42948,
+            "bpb": 1.3103,
+            "enc_Bps": 4570.9,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 43133,
+            "archive_bytes": 43145,
+            "bpb": 1.3163,
+            "enc_Bps": 4721.7,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 41191,
+            "archive_bytes": 41203,
+            "bpb": 1.257,
+            "enc_Bps": 1663.6,
+            "sha256_exact": true
+          }
+        }
+      },
+      "cpython_stdlib": {
+        "external": {
+          "gzip_9": {
+            "bytes": 63820,
+            "bpb": 1.9476
+          },
+          "bzip2_9": {
+            "bytes": 55649,
+            "bpb": 1.6983
+          },
+          "lzma_9": {
+            "bytes": 56784,
+            "bpb": 1.7329
+          },
+          "zstd_19_cold": {
+            "bytes": 57472,
+            "bpb": 1.7539
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 54895,
+            "bpb": 1.6753
+          },
+          "ppmd_o8": {
+            "packed_bytes": 49832,
+            "packed_bpb": 1.5208,
+            "archive_bytes": 49954,
+            "archive_bpb": 1.5245,
+            "enc_s": 0.0421,
+            "dec_s": 0.03
+          },
+          "ppmd_o16": {
+            "packed_bytes": 49348,
+            "packed_bpb": 1.506,
+            "archive_bytes": 49470,
+            "archive_bpb": 1.5097,
+            "enc_s": 0.0444,
+            "dec_s": 0.0325
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 60182,
+            "archive_bytes": 60194,
+            "bpb": 1.8366,
+            "enc_Bps": 3451.2,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 54532,
+            "archive_bytes": 54544,
+            "bpb": 1.6642,
+            "enc_Bps": 4434.7,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 54792,
+            "archive_bytes": 54804,
+            "bpb": 1.6721,
+            "enc_Bps": 4482.0,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 53594,
+            "archive_bytes": 53606,
+            "bpb": 1.6356,
+            "enc_Bps": 1597.0,
+            "sha256_exact": true
+          }
+        }
+      },
+      "pg19_literature": {
+        "external": {
+          "gzip_9": {
+            "bytes": 94246,
+            "bpb": 2.8762
+          },
+          "bzip2_9": {
+            "bytes": 71202,
+            "bpb": 2.1729
+          },
+          "lzma_9": {
+            "bytes": 81620,
+            "bpb": 2.4908
+          },
+          "zstd_19_cold": {
+            "bytes": 82718,
+            "bpb": 2.5244
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 78108,
+            "bpb": 2.3837
+          },
+          "ppmd_o8": {
+            "packed_bytes": 64396,
+            "packed_bpb": 1.9652,
+            "archive_bytes": 64518,
+            "archive_bpb": 1.9689,
+            "enc_s": 0.0378,
+            "dec_s": 0.0394
+          },
+          "ppmd_o16": {
+            "packed_bytes": 68783,
+            "packed_bpb": 2.0991,
+            "archive_bytes": 68905,
+            "archive_bpb": 2.1028,
+            "enc_s": 0.0405,
+            "dec_s": 0.0442
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 69344,
+            "archive_bytes": 69356,
+            "bpb": 2.1162,
+            "enc_Bps": 3944.4,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 66880,
+            "archive_bytes": 66892,
+            "bpb": 2.041,
+            "enc_Bps": 4557.0,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 69602,
+            "archive_bytes": 69614,
+            "bpb": 2.1241,
+            "enc_Bps": 4660.1,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 66543,
+            "archive_bytes": 66555,
+            "bpb": 2.0307,
+            "enc_Bps": 1555.3,
+            "sha256_exact": true
+          }
+        }
+      },
+      "schemastore_json": {
+        "external": {
+          "gzip_9": {
+            "bytes": 34199,
+            "bpb": 1.0437
+          },
+          "bzip2_9": {
+            "bytes": 32368,
+            "bpb": 0.9878
+          },
+          "lzma_9": {
+            "bytes": 29628,
+            "bpb": 0.9042
+          },
+          "zstd_19_cold": {
+            "bytes": 29703,
+            "bpb": 0.9065
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 27563,
+            "bpb": 0.8412
+          },
+          "ppmd_o8": {
+            "packed_bytes": 28173,
+            "packed_bpb": 0.8598,
+            "archive_bytes": 28295,
+            "archive_bpb": 0.8635,
+            "enc_s": 0.0325,
+            "dec_s": 0.0252
+          },
+          "ppmd_o16": {
+            "packed_bytes": 27851,
+            "packed_bpb": 0.8499,
+            "archive_bytes": 27973,
+            "archive_bpb": 0.8537,
+            "enc_s": 0.0325,
+            "dec_s": 0.0263
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 51379,
+            "archive_bytes": 51391,
+            "bpb": 1.568,
+            "enc_Bps": 3510.5,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 31150,
+            "archive_bytes": 31162,
+            "bpb": 0.9506,
+            "enc_Bps": 4524.6,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 31899,
+            "archive_bytes": 31911,
+            "bpb": 0.9735,
+            "enc_Bps": 4563.3,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 30855,
+            "archive_bytes": 30867,
+            "bpb": 0.9416,
+            "enc_Bps": 1392.8,
+            "sha256_exact": true
+          }
+        }
+      },
+      "chinese_utf8_lit": {
+        "external": {
+          "gzip_9": {
+            "bytes": 120429,
+            "bpb": 3.6752
+          },
+          "bzip2_9": {
+            "bytes": 93452,
+            "bpb": 2.8519
+          },
+          "lzma_9": {
+            "bytes": 104268,
+            "bpb": 3.182
+          },
+          "zstd_19_cold": {
+            "bytes": 105989,
+            "bpb": 3.2345
+          },
+          "zstd_19_dict1p4m": {
+            "bytes": 106006,
+            "bpb": 3.235
+          },
+          "ppmd_o8": {
+            "packed_bytes": 88766,
+            "packed_bpb": 2.7089,
+            "archive_bytes": 88888,
+            "archive_bpb": 2.7126,
+            "enc_s": 0.0429,
+            "dec_s": 0.0402
+          },
+          "ppmd_o16": {
+            "packed_bytes": 91126,
+            "packed_bpb": 2.7809,
+            "archive_bytes": 91248,
+            "archive_bpb": 2.7847,
+            "enc_s": 0.0429,
+            "dec_s": 0.0416
+          }
+        },
+        "epzip": {
+          "V51_Base12M_ShortOnly": {
+            "bytes": 130373,
+            "archive_bytes": 130385,
+            "bpb": 3.9787,
+            "enc_Bps": 3603.8,
+            "sha256_exact": true
+          },
+          "V51_Base12M_DualScale": {
+            "bytes": 128640,
+            "archive_bytes": 128652,
+            "bpb": 3.9258,
+            "enc_Bps": 4636.2,
+            "sha256_exact": true
+          },
+          "V51_ZeroStatic12M_Dual": {
+            "bytes": 123384,
+            "archive_bytes": 123396,
+            "bpb": 3.7654,
+            "enc_Bps": 4757.9,
+            "sha256_exact": true
+          },
+          "V51_Large29M_DualScale": {
+            "bytes": 129116,
+            "archive_bytes": 129128,
+            "bpb": 3.9403,
+            "enc_Bps": 1472.5,
+            "sha256_exact": true
+          }
+        }
+      }
+    }
+  }
+}

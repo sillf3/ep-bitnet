@@ -206,6 +206,8 @@ def _delta_step_fused_kernel(
     S_ptr,
     out_ptr,
     stride_q_b, stride_q_h, stride_q_d,
+    stride_g_b, stride_g_h, stride_g_d,
+    stride_o_b, stride_o_h, stride_o_d,
     stride_l_b, stride_l_h,
     stride_S_b, stride_S_h, stride_S_d1, stride_S_d2,
     out_norm_eps,
@@ -221,10 +223,12 @@ def _delta_step_fused_kernel(
     mask_d = offs_d < D
 
     q_off = b * stride_q_b + h * stride_q_h + offs_d * stride_q_d
+    g_off = b * stride_g_b + h * stride_g_h + offs_d * stride_g_d
+    o_off = b * stride_o_b + h * stride_o_h + offs_d * stride_o_d
     qr = tl.load(q_raw_ptr + q_off, mask=mask_d, other=0.0).to(tl.float32)
     kr = tl.load(k_raw_ptr + q_off, mask=mask_d, other=0.0).to(tl.float32)
     v = tl.load(v_ptr + q_off, mask=mask_d, other=0.0).to(tl.float32)
-    gr = tl.load(g_raw_ptr + q_off, mask=mask_d, other=0.0).to(tl.float32)
+    gr = tl.load(g_raw_ptr + g_off, mask=mask_d, other=0.0).to(tl.float32)
 
     # SiLU on q, k + strict L2 normalize matching F.normalize(F.silu(...).float(), p=2, dim=-1)
     q_silu = qr * tl.sigmoid(qr)
@@ -259,7 +263,7 @@ def _delta_step_fused_kernel(
     rstd = tl.rsqrt(var + out_norm_eps)
     nw = tl.load(out_norm_w_ptr + offs_d, mask=mask_d, other=0.0).to(tl.float32)
     y_out = (y * rstd * nw) * tl.sigmoid(gr)
-    tl.store(out_ptr + q_off, y_out.to(out_ptr.dtype.element_ty), mask=mask_d)
+    tl.store(out_ptr + o_off, y_out.to(out_ptr.dtype.element_ty), mask=mask_d)
 
 
 def _make_fused_qkv_step(mixer: SurpriseGatedDeltaMixer):
@@ -302,6 +306,8 @@ def _make_fused_qkv_step(mixer: SurpriseGatedDeltaMixer):
                 mixer.out_norm.weight,
                 S, yg,
                 q3.stride(0), q3.stride(1), q3.stride(2),
+                g3.stride(0), g3.stride(1), g3.stride(2),
+                yg.stride(0), yg.stride(1), yg.stride(2),
                 decay_logits.stride(0), decay_logits.stride(1),
                 S.stride(0), S.stride(1), S.stride(2), S.stride(3),
                 mixer.out_norm.eps,
@@ -617,6 +623,7 @@ def _episodic_backoff_finalize_kernel(
     prev_logp_ptr,      # (B, 256) float32 (updated in-place)
     logp_out_ptr,       # (B, 256) float32
     efeat_out_ptr,      # (B, 3) float32
+    FIX_ENTROPY: tl.constexpr,
 ):
     """Exact 6-level hierarchical Dirichlet backoff + log_softmax + 3D surprise features in 1 CTA/batch."""
     b = tl.program_id(0)
@@ -672,10 +679,16 @@ def _episodic_backoff_finalize_kernel(
     tl.store(logp_out_ptr + b * 256 + v, log_p_next)
     tl.store(prev_logp_ptr + b * 256 + v, log_p_next)
 
-    # Matches V5 checkpoint parity (entropy_next = 0.0 -> h_norm = -1.6)
+    # Exact Shannon entropy for V5.1 (FIX_ENTROPY=True) or legacy V5 parity (entropy_next = 0.0 -> h_norm = -1.6)
     surp = tl.load(surp_ptr + b)
     s_norm = (surp - 4.0) / 2.5
-    h_norm = -1.6
+    if FIX_ENTROPY:
+        p_norm = tl.exp(log_p_next)
+        ent = tl.sum(-p_norm * (log_p_next / 0.6931471805599453), axis=0)
+        ent = tl.maximum(tl.minimum(ent, 8.0), 0.0)
+        h_norm = (ent - 4.0) / 2.5
+    else:
+        h_norm = -1.6
     prev_sn = tl.load(prev_snorm_ptr + b)
     s_delta = s_norm - prev_sn
     tl.store(prev_snorm_ptr + b, s_norm)
@@ -783,6 +796,7 @@ class _EpisodicPriorGraphState:
     def __init__(self, epi: OnlineEpisodicPrior, batch_size: int, device: torch.device):
         self.W = epi.window
         self.log_decay = float(math.log(epi.decay))
+        self.fix_entropy = bool(getattr(epi, "fix_entropy", False))
         self.B = batch_size
         self.device = device
 
@@ -830,6 +844,7 @@ class _EpisodicPriorGraphState:
         _episodic_backoff_finalize_kernel[(B,)](
             self.c_buf, self.n_buf, self.surp_out, self.prev_snorm,
             self.prev_logp, self.logp_out, self.efeat_out,
+            FIX_ENTROPY=self.fix_entropy,
             num_warps=4,
         )
         return self.logp_out, self.surp_out, self.efeat_out
@@ -866,6 +881,7 @@ class V5CUDAGraphRunner:
         self.x_in = torch.zeros((self.B,), dtype=torch.long, device=self.device)
         self.step_t = torch.zeros((), dtype=torch.int64, device=self.device)
         self.ood_ema_d = torch.zeros((self.B,), dtype=torch.float32, device=self.device)
+        self.prev_neural_lp = torch.full((self.B, model.cfg.vocab_size), -math.log(float(model.cfg.vocab_size)), dtype=torch.float32, device=self.device)
         self.logits_out = torch.empty((self.B, model.cfg.vocab_size), dtype=dtype, device=self.device)
 
         self.static_prior_state = (
@@ -939,14 +955,19 @@ class V5CUDAGraphRunner:
         h = m.final_norm(h)
         neural_logits = m.lm_head(h)
 
-        if (
-            cfg.use_ood_adaptive_gate
-            and surp_stat is not None
-            and surp_epi is not None
-            and m.episodic_gate is not None
-        ):
+        ood_src = getattr(cfg, "ood_gate_source", "auto")
+        surp_ref = None
+        if cfg.use_ood_adaptive_gate and surp_epi is not None and m.episodic_gate is not None:
+            if ood_src == "static" or (ood_src == "auto" and surp_stat is not None):
+                surp_ref = surp_stat
+            elif ood_src == "neural" or (ood_src == "auto" and surp_stat is None):
+                cur_nlp = self.prev_neural_lp.gather(1, x_t.long().unsqueeze(-1)).squeeze(-1)
+                surp_ref = (-cur_nlp / LN2).clamp(min=0.0, max=20.0)
+                self.prev_neural_lp.copy_(F.log_softmax(neural_logits.float(), dim=-1))
+
+        if surp_ref is not None:
             rho = cfg.ood_ema_rho
-            new_ema = rho * self.ood_ema_d + (1.0 - rho) * (surp_stat - surp_epi)
+            new_ema = rho * self.ood_ema_d + (1.0 - rho) * (surp_ref - surp_epi)
             self.ood_ema_d.copy_(new_ema)
             tau = torch.sigmoid(cfg.ood_gate_slope * (self.ood_ema_d - cfg.ood_gate_threshold)).unsqueeze(-1).to(self.dtype)
             base_neural_lp = F.log_softmax(neural_logits.float(), dim=-1).to(self.dtype)
@@ -996,6 +1017,7 @@ class V5CUDAGraphRunner:
     def reset(self) -> None:
         self.step_t.zero_()
         self.ood_ema_d.zero_()
+        self.prev_neural_lp.fill_(-math.log(float(self.model.cfg.vocab_size)))
         if self.static_prior_state is not None:
             self.static_prior_state.reset()
         if self.episodic_state is not None:

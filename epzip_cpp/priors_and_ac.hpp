@@ -208,9 +208,21 @@ struct OnlineEpisodicPrior {
     static constexpr int HASH_SIZE = 1 << HASH_BITS; // 8192 buckets
     static constexpr int HASH_MASK = HASH_SIZE - 1;
 
+    // Direction 2A: Tier-2 Hierarchical Long-Range Hippocampus (6L disjoint, 8L, 12L exact)
+    static constexpr int N_LONG_ORD = 3;
+    static constexpr int LONG_ORDERS[N_LONG_ORD] = {6, 8, 12};
+    static constexpr float LONG_ALPHAS[N_LONG_ORD] = {0.25f, 0.12f, 0.06f};
+    static constexpr int LONG_HASH_BITS = 15;
+    static constexpr int LONG_HASH_SIZE = 1 << LONG_HASH_BITS; // 32768 buckets
+    static constexpr int LONG_HASH_MASK = LONG_HASH_SIZE - 1;
+
     int W = 2048;
     float decay = 0.998f;
-    std::vector<float> pow_decay; // pow_decay[dt] = decay^dt for dt in [0..W+1]
+    bool fix_entropy = false;
+    int long_W = 0;
+    float long_decay = 0.99998f;
+    std::vector<float> pow_decay;      // pow_decay[dt] = decay^dt for dt in [0..W+1]
+    std::vector<float> long_pow_decay; // long_pow_decay[dt] = long_decay^dt for dt in [0..long_W+1]
 
     // State
     int hist[6] = {0, 0, 0, 0, 0, 0};
@@ -223,20 +235,48 @@ struct OnlineEpisodicPrior {
     double c0_decayed[256];
     double n0_decayed = 0.0;
 
-    // Fixed-size ring buffer + lazy singly-linked hash chains (strictly O(1) memory!)
+    // Fixed-size Tier-1 ring buffer + lazy singly-linked hash chains (strictly O(1) memory!)
     std::vector<uint8_t>  ring_next_byte;         // W
     std::vector<int32_t>  ring_ts;                // W (-1 = empty)
     std::vector<uint64_t> ring_keys[N_ORD];       // W each
     std::vector<int16_t>  prev_same[N_ORD];       // W each (-1 = end of chain)
     int16_t head[N_ORD][HASH_SIZE];               // -1 = empty bucket
 
-    void init(int window = 2048, float dec = 0.998f) {
+    // Fixed-size Tier-2 long-range ring buffer + collision-free byte-verified hash chains
+    int raw_cap = 0;
+    int raw_mask = 0;
+    std::vector<uint8_t>  ring_raw;                  // raw_cap (power of 2 >= long_W + 32)
+    std::vector<uint8_t>  long_next_byte;            // long_W
+    std::vector<int32_t>  long_ts;                   // long_W (-1 = empty)
+    std::vector<uint16_t> long_bkt[N_LONG_ORD];      // long_W each
+    std::vector<int32_t>  long_prev[N_LONG_ORD];     // long_W each (-1 = end of chain)
+    std::vector<int32_t>  long_head[N_LONG_ORD];     // LONG_HASH_SIZE each (-1 = empty)
+    uint16_t prev_long_bkt[N_LONG_ORD] = {0, 0, 0};
+
+    void init(int window = 2048, float dec = 0.998f, bool fix_ent = false, int lw = 0, float ldec = 0.99998f) {
         W = window;
         decay = dec;
+        fix_entropy = fix_ent;
+        long_W = lw;
+        long_decay = ldec;
         pow_decay.resize(W + 2);
         pow_decay[0] = 1.0f;
         for (int i = 1; i <= W + 1; ++i) {
             pow_decay[i] = static_cast<float>(std::pow(static_cast<double>(decay), static_cast<double>(i)));
+        }
+        if (long_W > 0) {
+            long_pow_decay.resize(long_W + 2);
+            long_pow_decay[0] = 1.0f;
+            for (int i = 1; i <= long_W + 1; ++i) {
+                long_pow_decay[i] = static_cast<float>(std::pow(static_cast<double>(long_decay), static_cast<double>(i)));
+            }
+            raw_cap = 1;
+            while (raw_cap < long_W + 32) raw_cap <<= 1;
+            raw_mask = raw_cap - 1;
+        } else {
+            long_pow_decay.clear();
+            raw_cap = 0;
+            raw_mask = 0;
         }
         reset();
     }
@@ -260,6 +300,29 @@ struct OnlineEpisodicPrior {
             prev_same[oi].assign(W, -1);
             std::memset(head[oi], -1, sizeof(head[oi]));
         }
+        if (long_W > 0) {
+            ring_raw.assign(raw_cap, 0);
+            long_next_byte.assign(long_W, 0);
+            long_ts.assign(long_W, -1);
+            for (int ti = 0; ti < N_LONG_ORD; ++ti) {
+                long_bkt[ti].assign(long_W, 0);
+                long_prev[ti].assign(long_W, -1);
+                long_head[ti].assign(LONG_HASH_SIZE, -1);
+                prev_long_bkt[ti] = 0;
+            }
+        }
+    }
+
+    static inline uint16_t hash_raw_suffix(const uint8_t* raw, int mask, int pos, int ord) {
+        uint64_t h = 14695981039346656037ULL;
+        for (int j = 0; j < ord; ++j) {
+            h ^= static_cast<uint64_t>(raw[(pos - j) & mask]);
+            h *= 1099511628211ULL;
+        }
+        h ^= h >> 33;
+        h *= 0xff51afd7ed558ccdULL;
+        h ^= h >> 33;
+        return static_cast<uint16_t>(h & LONG_HASH_MASK);
     }
 
     static inline int hash_key(uint64_t k) {
@@ -309,6 +372,26 @@ struct OnlineEpisodicPrior {
                 int16_t old_head = head[oi][h];
                 prev_same[oi][slot] = (old_head == slot) ? -1 : old_head;
                 head[oi][h] = static_cast<int16_t>(slot);
+            }
+
+            // Tier-2 Long-Range ring insertion for (t - 1 -> x_t)
+            if (long_W > 0) {
+                int lslot = (t - 1) % long_W;
+                long_next_byte[lslot] = static_cast<uint8_t>(x_t);
+                long_ts[lslot] = t - 1;
+                for (int ti = 0; ti < N_LONG_ORD; ++ti) {
+                    int ord = LONG_ORDERS[ti];
+                    if ((t - 1) >= ord - 1) {
+                        uint16_t bkt = prev_long_bkt[ti];
+                        long_bkt[ti][lslot] = bkt;
+                        int32_t old_h = long_head[ti][bkt];
+                        long_prev[ti][lslot] = (old_h == lslot) ? -1 : old_h;
+                        long_head[ti][bkt] = lslot;
+                    } else {
+                        long_bkt[ti][lslot] = 0xFFFFu;
+                        long_prev[ti][lslot] = -1;
+                    }
+                }
             }
 
             // Periodic exact Order-0 recompute every W steps eliminates any float64 drift
@@ -396,6 +479,64 @@ struct OnlineEpisodicPrior {
             }
         }
 
+        // 6. Tier-2 Hierarchical Long-Range Hippocampus (6L disjoint, 8L, 12L exact byte-verified)
+        if (long_W > 0) {
+            ring_raw[t & raw_mask] = static_cast<uint8_t>(x_t);
+            uint16_t cur_lbkt[N_LONG_ORD] = {0, 0, 0};
+            for (int ti = 0; ti < N_LONG_ORD; ++ti) {
+                int ord = LONG_ORDERS[ti];
+                if (t < ord - 1) continue;
+                uint16_t bkt = hash_raw_suffix(ring_raw.data(), raw_mask, t, ord);
+                cur_lbkt[ti] = bkt;
+                if (ti == 0 && t <= W) continue; // 6L is strictly disjoint (dt > W)
+
+                int cur = long_head[ti][bkt];
+                int last_ts = t;
+                float n_k = 0.0f;
+                int n_touched = 0;
+                while (cur >= 0) {
+                    int ts = long_ts[cur];
+                    if (ts < 0 || ts >= last_ts) break;
+                    if (long_bkt[ti][cur] != bkt) break;
+                    int dt = t - ts;
+                    if (dt > long_W) break;
+                    last_ts = ts;
+
+                    if (ts >= ord - 1 && (ti != 0 || dt > W)) {
+                        bool eq = true;
+                        for (int j = 0; j < ord; ++j) {
+                            if (ring_raw[(ts - j) & raw_mask] != ring_raw[(t - j) & raw_mask]) {
+                                eq = false;
+                                break;
+                            }
+                        }
+                        if (eq) {
+                            float w = long_pow_decay[dt];
+                            uint8_t b = long_next_byte[cur];
+                            if (c_k[b] == 0.0f) touched_bytes[n_touched++] = b;
+                            c_k[b] += w;
+                            n_k += w;
+                        }
+                    }
+                    int nxt = long_prev[ti][cur];
+                    if (nxt == cur) break;
+                    cur = nxt;
+                }
+                if (n_k > 0.0f) {
+                    float ak = LONG_ALPHAS[ti];
+                    float inv_d = 1.0f / (n_k + ak);
+                    float scale_p = ak * inv_d;
+                    for (int v = 0; v < 256; ++v) probs[v] *= scale_p;
+                    for (int kti = 0; kti < n_touched; ++kti) {
+                        uint8_t b = touched_bytes[kti];
+                        probs[b] += c_k[b] * inv_d;
+                        c_k[b] = 0.0f;
+                    }
+                }
+            }
+            for (int ti = 0; ti < N_LONG_ORD; ++ti) prev_long_bkt[ti] = cur_lbkt[ti];
+        }
+
         // Exact log_softmax(log(clamp(p, 1e-12))) + Shannon entropy
         float mx = -1e30f;
         for (int v = 0; v < 256; ++v) {
@@ -411,10 +552,17 @@ struct OnlineEpisodicPrior {
             log_p_next[v] = lp;
             prev_log_p[v] = lp;
         }
-        // Note: PyTorch V5 checkpoints were trained with `-(p*lp/LN2).sum(-1).clamp(0,8)` where
-        // unary minus binds outside .clamp(), yielding entropy_next == 0.0 (h_norm == -1.6).
-        // Match exact trained checkpoint feature distribution for bit-exact parity!
-        entropy_next = 0.0f;
+        if (fix_entropy) {
+            double ent = 0.0;
+            for (int v = 0; v < 256; ++v) {
+                double pv = std::exp(static_cast<double>(log_p_next[v]));
+                ent -= pv * (static_cast<double>(log_p_next[v]) / static_cast<double>(LN2_F));
+            }
+            entropy_next = static_cast<float>(std::max(0.0, std::min(8.0, ent)));
+        } else {
+            // Legacy V5 checkpoint parity (unary minus outside clamp -> 0.0)
+            entropy_next = 0.0f;
+        }
 
         float s_norm = (surprise_curr - 4.0f) / 2.5f;
         float h_norm = (entropy_next - 4.0f) / 2.5f;

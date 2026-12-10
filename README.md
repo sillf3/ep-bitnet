@@ -1,15 +1,34 @@
-# EP-BitNet v5-Hippocampus — Full-Stack Algorithm × CPU (`epzip`) × GPU (`Triton G2`) (`v5-hippocampus` Branch)
+# EP-BitNet v5.1-Scaling — Iso-Token Scaling Law, Dual-Scale 64 KB Hippocampus & Full-Stack `epzip` × `Triton G2` (`v5.1-scaling` Branch)
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](https://pytorch.org/)
-[![C++20 AVX2/AVX-512](https://img.shields.io/badge/Native%20CPU-C%2B%2B20%20AVX2%2FT--MAC%2FAVX--512-00599C.svg)](epzip_cpp/README.md)
+[![C++20 AVX-512 EPZ2](https://img.shields.io/badge/Native%20CPU-EPZ2%2010.14x%20vs%20FP32%20%7C%20348.5%20GOPS-00599C.svg)](epzip_cpp/README.md)
 [![GPU Triton G2](https://img.shields.io/badge/GPU%20Triton%20G2-18.5x%20Delta%20%7C%206.2x%20W2A8%20%7C%20105.6%20KB%2Fs-76B900.svg)](gpu_triton/README.md)
-[![Causality Tested](https://img.shields.io/badge/Causality%20%26%20O(1)%20Step-All%20V1--V5%20(0.0%20Leak)-brightgreen.svg)](tests/test_v5.py)
+[![Causality Tested](https://img.shields.io/badge/Causality%20%26%20O(1)%20Step-All%20V1--V5.1%20(0.0%20Leak)-brightgreen.svg)](tests/test_v51.py)
 
-> **Branch Note:** This is the active **`v5-hippocampus`** full-stack branch (**CLS Algorithm + Reviewer-Proof Audit + Zero-Dep C++20 CPU Engine `epzip` + Blackwell GPU `Triton G2` Engine**). The published V4 technical report snapshot remains cleanly preserved on `main`.
+> **Branch Note:** This is the **`v5.1-scaling`** research branch (**1.09-Epoch Iso-Token Scaling `5.5M → 12M → 28.5M` + Exact `h_epi` Fix + `<3 MB` ZeroStatic Neural-OOD + Dual-Scale 64 KB Long-Range Hippocampus + 5-Domain Authentic Public OOD & `7-Zip PPMd` / `zstd` SHA-256 Audit**). Published V4 remains untouched on `main` and V5 remains preserved on `v5-hippocampus`.
 >
-> 📋 **Unified V5 Master Report (Algorithm + Audit P0-1..P0-4 + CPU `epzip` + GPU `Triton G2`)**: [`results/V5_MASTER_REPORT.md`](results/V5_MASTER_REPORT.md)  
-> ⚡ **Native C++20 CPU Engine (`epzip`)**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | [`results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md`](results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md)  
-> 🔥 **GPU Triton G2 Engine (`gpu_triton`)**: [`gpu_triton/README.md`](gpu_triton/README.md) | [`results/v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md`](results/v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md)
+> 🌟 **V5.1 Scaling & Dual-Scale Master Report**: [`results/V51_SCALING_MASTER_REPORT.md`](results/V51_SCALING_MASTER_REPORT.md)  
+> 📋 **V5 Hippocampus Master Report**: [`results/V5_MASTER_REPORT.md`](results/V5_MASTER_REPORT.md)  
+> ⚡ **Native C++20 CPU Engine (`epzip` EPZ2)**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | 🔥 **GPU Triton G2 (`gpu_triton`)**: [`gpu_triton/README.md`](gpu_triton/README.md)
+
+## 🌟 V5.1-Scaling Headline Breakthroughs (Full-Epoch `5.5M → 12M → 28.5M` + Dual-Scale 64 KB)
+
+1. **Iso-Token Scaling Law (`5.5M → 12M → 28.5M`, 1.09 Epochs = 98.3M Bytes) & Shrinking 1.58-Bit Gap (`-41%`):**  
+   - **V5.1 BF16 ($O(1)$ State)** scales `1.4310 → 1.3721 → 1.3308` on Full 5 MB `enwik8` Test (`L=1024`), breaking **`1.30 BPB` (`1.2992`)** at `L=2048` and beating matched **ICLR 2025 `Gated DeltaNet`** at all 3 scales (`1.5299 / 1.4312 / 1.3763`) plus **`RoPE Transformer`** (`1.4603 / 1.3820`).
+   - **V5.1 1.58-Bit** scales `1.5156 (2.94 MB) → 1.4355 (4.41 MB) → 1.3807 (7.97 MB)` (`1.3487` @ `L=2048`). The quantization gap vs BF16 **shrinks monotonically by `-41%`** (`+0.0846 → +0.0634 → +0.0499 BPB`), and **`7.97 MB` 28.5M BitNet (`1.3807`) beats `21.90 MB` BF16 12M RoPE Transformer (`1.3820`)**!
+2. **Exact `h_epi` Shannon Entropy Fix (`-0.0083 BPB`) & `2.98 MB ZeroStatic` Neural-Surprise OOD Gate (`S_neural - S_epi`):**  
+   - Fixing unary-minus precedence in `OnlineEpisodicPrior` across PyTorch/Triton/C++ adds **`-0.0083 BPB`** (`1.4353 → 1.4270`) on controlled single-variable ablation (`small6`).
+   - Table-free **`2.98 MB ZeroStatic`** ties `22.40 MB` BF16 `12M Gated DeltaNet` on `enwik8` (`1.4343` vs `1.4312`, `7.5×` smaller!), slashes authentic `SchemaStore JSON` OOD by **`-0.4282 BPB`** (`2.7089 → 2.2807`, zero in-domain tax!), and ranks **#1 across all 9 models on authentic Chinese literature (`4.1813`)**.
+3. **Direction 2A Dual-Scale 64 KB Hippocampus vs `7-Zip PPMd` & `zstd -19` (80/80 SHA-256 Bit-Exact Archives):**  
+   - On `1 KB` packets across all 5 authentic public domains: **5/5 clean sweep** vs `PPMd-8`, `PPMd-16`, `zstd -19`, and `zstd+dict`.
+   - On `256 KB` long documents: Dual-Scale 64 KB slashes `SchemaStore JSON` by **`-0.626 BPB`** (`1.568 → 0.942`) and `CPython Stdlib` by **`-0.173 BPB`** (`1.837 → 1.664 / 1.636`, beating both `zstd -19 1.754` and `zstd+dict 1.675`), while `enwik8_test 256 KB` hits **`1.257 BPB`** (`42.3%` smaller than `PPMd-8 2.178`, `51.7%` smaller than `zstd -19 2.602`).
+4. **Native C++20 `EPZ2` AVX-512 Cache-Residency Scaling (`1.71× → 5.31× → 10.14×` vs FP32):**  
+   - At `28.5M` (`10.668 MB` `.epzmodel`, `6.625 MB` 2-bit weights L3-resident vs `114 MB` FP32 spilling to DRAM), native C++20 `AVX512_VNNI` hits **`10.14×` end-to-end single-core speedup** (`3,233 B/s`, `27,191 B/s` 16-stream, `348.5 GOPS`, `0.00e+00` int error).
+
+![EP-BitNet v5.1 Iso-Token Scaling Law](results/v51_scaling/figures/fig1_v51_scaling_law.png)
+![EP-BitNet v5.1 Multi-Scale Bit-Exact AC vs PPMd and zstd](results/v51_scaling/figures/fig3_v51_dualscale_multiscale_ac.png)
+
+---
 
 ## 🚀 V5-Hippocampus Full-Stack Highlights (Algorithm × Edge CPU × Datacenter GPU)
 

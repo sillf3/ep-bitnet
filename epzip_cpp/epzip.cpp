@@ -276,7 +276,7 @@ inline void apply_film(const float* h_in, const float* e_feat, const EntropyFiLM
     float mid[16];
     dense_linear(e_feat, f.w0.data(), f.b0.data(), mid, 16, ent_dim);
     for (int i = 0; i < 16; ++i) mid[i] = silu_f(mid[i]);
-    alignas(64) float gb[1024]; // 2*D <= 1024
+    alignas(64) float gb[2048]; // 2*D <= 2048
     dense_linear(mid, f.w2.data(), f.b2.data(), gb, 2 * D, 16);
     for (int i = 0; i < D; ++i) {
         h_out[i] = h_in[i] * (1.0f + gb[i]) + gb[D + i];
@@ -288,7 +288,7 @@ struct GateMLP {
     std::vector<float> w2, b2; // (1, 32),           (1)
 
     inline float forward(const float* h, const float* e_feat, int D, int ent_dim) const {
-        alignas(64) float in[512];
+        alignas(64) float in[1088];
         std::memcpy(in, h, D * sizeof(float));
         std::memcpy(in + D, e_feat, ent_dim * sizeof(float));
         float mid[32];
@@ -334,7 +334,9 @@ struct ProfileTimers {
 struct EPZipModel {
     int d_model = 0, n_layers = 0, n_heads = 0, head_dim = 0, ffn_hidden = 0, vocab_size = 256, ent_dim = 6;
     int use_static = 1, use_episodic = 1, use_ood_gate = 1, episodic_window = 2048;
+    int fix_episodic_entropy = 0, ood_gate_source = 0, episodic_long_window = 0;
     float episodic_decay = 0.998f, ood_ema_rho = 0.96f, ood_gate_threshold = 1.4f, ood_gate_slope = 2.5f, ood_neural_damp = 0.55f;
+    float episodic_long_decay = 0.99998f;
 
     CompactStaticPrior static_prior;
     std::vector<float> byte_emb;    // (256, D)
@@ -349,6 +351,7 @@ struct EPZipModel {
         OnlineEpisodicPrior epi;
         std::vector<std::vector<float>> conv_buf; // per layer: D * 3
         std::vector<AlignedVec<float>>  S;        // per layer: H * dh * dh
+        float prev_neural_lp[256];
         float ood_ema_d = 0.0f;
         int step_idx = 0;
     };
@@ -358,7 +361,8 @@ struct EPZipModel {
         if (!f) return false;
         char magic[4];
         f.read(magic, 4);
-        if (std::memcmp(magic, "EPZ1", 4) != 0) return false;
+        bool is_v2 = (std::memcmp(magic, "EPZ2", 4) == 0);
+        if (!is_v2 && std::memcmp(magic, "EPZ1", 4) != 0) return false;
 
         int32_t hi[12];
         float hf[5];
@@ -384,6 +388,25 @@ struct EPZipModel {
         ood_gate_threshold = hf[2];
         ood_gate_slope     = hf[3];
         ood_neural_damp    = hf[4];
+
+        fix_episodic_entropy = 0;
+        ood_gate_source = 0;
+        episodic_long_window = 0;
+        episodic_long_decay = 0.99998f;
+        if (is_v2) {
+            int32_t hi2[3];
+            float hf2 = 0.99998f;
+            f.read(reinterpret_cast<char*>(hi2), sizeof(hi2));
+            f.read(reinterpret_cast<char*>(&hf2), sizeof(hf2));
+            fix_episodic_entropy = hi2[0];
+            ood_gate_source      = hi2[1];
+            episodic_long_window = hi2[2];
+            episodic_long_decay  = hf2;
+        }
+        // Optional runtime override for controlled Short-Only vs Dual-Scale benchmarking
+        if (const char* env_lw = std::getenv("EPZIP_LONG_WINDOW")) {
+            episodic_long_window = std::atoi(env_lw);
+        }
 
         auto read_f32 = [&](std::vector<float>& v, size_t n) {
             v.resize(n);
@@ -514,13 +537,18 @@ struct EPZipModel {
 
     State init_state() const {
         State st;
-        if (use_episodic) st.epi.init(episodic_window, episodic_decay);
+        if (use_episodic) {
+            st.epi.init(episodic_window, episodic_decay, fix_episodic_entropy != 0,
+                        episodic_long_window, episodic_long_decay);
+        }
         st.conv_buf.resize(n_layers);
         st.S.resize(n_layers);
         for (int i = 0; i < n_layers; ++i) {
             st.conv_buf[i].assign(d_model * 3, 0.0f);
             st.S[i].resize(static_cast<size_t>(n_heads) * head_dim * head_dim);
         }
+        float uni_lp = -std::log(256.0f);
+        for (int v = 0; v < 256; ++v) st.prev_neural_lp[v] = uni_lp;
         st.ood_ema_d = 0.0f;
         st.step_idx = 0;
         return st;
@@ -574,15 +602,15 @@ struct EPZipModel {
             e_feat[0] = e_epi[0];  e_feat[1] = e_epi[1];  e_feat[2] = e_epi[2];
         }
 
-        alignas(64) float x[512], h[512], h_raw[512], h_c[512];
-        alignas(64) float qkv[1536], g_out[512], mix_y[512], mix_out[512];
-        alignas(64) float gu[2048], ffn_act[1024], ffn_normed[1024], ffn_out[512];
-        alignas(64) float x_fp32_tmp[1024];
+        alignas(64) float x[1024], h[1024], h_raw[1024], h_c[1024];
+        alignas(64) float qkv[3072], g_out[1024], mix_y[1024], mix_out[1024];
+        alignas(64) float gu[4096], ffn_act[2048], ffn_normed[2048], ffn_out[1024];
+        alignas(64) float x_fp32_tmp[2048];
         QuantActInt8 qact;
 
         // Embedding + entropy input projection
         const float* emb = byte_emb.data() + static_cast<size_t>(x_t) * D;
-        alignas(64) float ent_emb[512];
+        alignas(64) float ent_emb[1024];
         dense_linear(e_feat, ent_in_w.data(), ent_in_b.data(), ent_emb, D, ent_dim);
         for (int i = 0; i < D; ++i) x[i] = emb[i] + ent_emb[i];
 
@@ -674,7 +702,7 @@ struct EPZipModel {
                 float eta = sigmoid_f(w_log[hi] + ent_mod[H + hi]);
 
                 // Pass 1: S_dec = alpha * S, v_pred = k^T @ S_dec  (single pass over Sh!)
-                alignas(64) float v_pred[64];
+                alignas(64) float v_pred[128];
                 std::memset(v_pred, 0, dh * sizeof(float));
 #ifdef __AVX512F__
                 __m512 valpha = _mm512_set1_ps(alpha);
@@ -712,7 +740,7 @@ struct EPZipModel {
                 }
 #endif
                 // u = eta * (v - v_pred)
-                alignas(64) float u[64];
+                alignas(64) float u[128];
                 for (int c = 0; c < dh; ++c) u[c] = eta * (vh[c] - v_pred[c]);
 
                 // Pass 2: S += k @ u^T, y = q^T @ S  (fused single pass over Sh!)
@@ -809,27 +837,34 @@ struct EPZipModel {
         alignas(64) float neural_logits[256];
         dense_lm_head(h, lm_head.data(), neural_logits, vocab_size, D);
 
-        if (use_ood_gate && use_static && use_episodic) {
-            st.ood_ema_d = ood_ema_rho * st.ood_ema_d + (1.0f - ood_ema_rho) * (surp_stat - surp_epi);
-            float tau = sigmoid_f(ood_gate_slope * (st.ood_ema_d - ood_gate_threshold));
-            if (out_tau) *out_tau = tau;
-
+        const bool ood_active = (use_ood_gate && use_episodic && ((ood_gate_source == 0 && use_static) || (ood_gate_source == 1)));
+        if (ood_active) {
             // log_softmax(neural_logits)
             float mx = neural_logits[0];
             for (int v = 1; v < 256; ++v) if (neural_logits[v] > mx) mx = neural_logits[v];
             double se = 0.0;
             for (int v = 0; v < 256; ++v) se += std::exp(static_cast<double>(neural_logits[v] - mx));
             float lse = mx + static_cast<float>(std::log(se));
-            float damp = 1.0f - ood_neural_damp * tau;
 
-            float lam_stat = 1.5f * sigmoid_f(prior_gate.forward(h, e_feat, D, ent_dim)) * (1.0f - tau);
+            float surp_ref = surp_stat;
+            if (ood_gate_source == 1) {
+                surp_ref = std::max(0.0f, std::min(20.0f, -st.prev_neural_lp[x_t] / LN2_F));
+                for (int v = 0; v < 256; ++v) st.prev_neural_lp[v] = neural_logits[v] - lse;
+            }
+
+            st.ood_ema_d = ood_ema_rho * st.ood_ema_d + (1.0f - ood_ema_rho) * (surp_ref - surp_epi);
+            float tau = sigmoid_f(ood_gate_slope * (st.ood_ema_d - ood_gate_threshold));
+            if (out_tau) *out_tau = tau;
+
+            float damp = 1.0f - ood_neural_damp * tau;
+            float lam_stat = use_static ? (1.5f * sigmoid_f(prior_gate.forward(h, e_feat, D, ent_dim)) * (1.0f - tau)) : 0.0f;
             float lam_epi_raw = 1.5f * sigmoid_f(episodic_gate.forward(h, e_feat, D, ent_dim));
             float lam_epi_ood = lam_epi_raw + tau * std::max(1.0f - lam_epi_raw, 0.0f);
 
             for (int v = 0; v < 256; ++v) {
-                logits_out[v] = damp * (neural_logits[v] - lse)
-                              + lam_stat * log_p_stat[v]
-                              + lam_epi_ood * log_p_epi[v];
+                float val = damp * (neural_logits[v] - lse) + lam_epi_ood * log_p_epi[v];
+                if (use_static) val += lam_stat * log_p_stat[v];
+                logits_out[v] = val;
             }
         } else {
             if (out_tau) *out_tau = 0.0f;

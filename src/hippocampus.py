@@ -59,24 +59,49 @@ class OnlineEpisodicPrior(nn.Module):
         4: 0.25,
         6: 0.15,
     }
+    # Direction 2A: Tier-2 Long-Range Hippocampus backoff alphas (disjoint Order-6L + exact Order-8 & Order-12)
+    ALPHA_6L = 0.25
+    ALPHA_8L = 0.12
+    ALPHA_12L = 0.06
 
-    def __init__(self, window: int = 2048, decay: float = 0.998):
+    def __init__(
+        self,
+        window: int = 2048,
+        decay: float = 0.998,
+        fix_entropy: bool = False,
+        long_window: int = 0,
+        long_decay: float = 0.99998,
+    ):
         super().__init__()
         assert window >= 16, "Episodic window must be >= 16"
         assert 0.9 <= decay <= 1.0, "Episodic decay should be in [0.9, 1.0]"
+        assert long_window == 0 or long_window >= window, "long_window must be 0 or >= window"
+        assert 0.99 <= long_decay <= 1.0, "long_decay should be in [0.99, 1.0]"
         self.window = int(window)
         self.decay = float(decay)
+        self.fix_entropy = bool(fix_entropy)
+        self.long_window = int(long_window)
+        self.long_decay = float(long_decay)
         self._cached_T: int = 0
         self._cached_device: Optional[torch.device] = None
         self._cached_decay_mat: Optional[torch.Tensor] = None
         self._cached_causal_masks: Dict[int, torch.Tensor] = {}
+        self._cached_long_decay_mat: Optional[torch.Tensor] = None
+        self._cached_long_masks: Dict[str, torch.Tensor] = {}
 
     def state_memory_bytes(self, batch_size: int = 1) -> int:
-        """Exact byte footprint of the O(1) streaming episodic ring buffer."""
+        """Exact byte footprint of the O(1) streaming episodic ring buffer (Tier-1 + optional Tier-2)."""
         W = self.window
-        # ring_next_byte (uint8) + ring_ts (int32) + 5 orders * ring_keys (int64)
+        # Tier-1: ring_next_byte (uint8) + ring_ts (int32) + 5 orders * ring_keys (int64)
         per_slot = 1 + 4 + len(self.ORDERS) * 8
-        return int(batch_size * W * per_slot)
+        total = int(batch_size * W * per_slot)
+        if self.long_window > 0:
+            # Tier-2 C++ O(1) hash-chained ring:
+            # ring_raw (W_long+16 B) + ring_ts (4*W_long B) + 3 orders prev_same (3*4*W_long B) + 3 hash heads (3*32768*4 B)
+            wl = self.long_window
+            tier2 = (wl + 16) + wl * (4 + 12) + 3 * 32768 * 4
+            total += int(batch_size * tier2)
+        return total
 
     def _ensure_masks(self, T: int, device: torch.device) -> Tuple[torch.Tensor, Dict[int, torch.Tensor]]:
         if self._cached_T == T and self._cached_device == device and self._cached_decay_mat is not None:
@@ -96,6 +121,26 @@ class OnlineEpisodicPrior(nn.Module):
         for k in self.ORDERS:
             valid_pos = idx >= (k - 1)
             causal_masks[k] = in_win & valid_pos.unsqueeze(1) & valid_pos.unsqueeze(0)
+
+        self._cached_long_decay_mat = None
+        self._cached_long_masks = {}
+        if self.long_window > 0:
+            in_long = (dt >= 1) & (dt <= self.long_window)
+            in_long_ext = (dt > self.window) & (dt <= self.long_window)
+            dt_long = dt.clamp(min=1, max=self.long_window).float()
+            self._cached_long_decay_mat = torch.where(
+                in_long,
+                torch.pow(torch.tensor(self.long_decay, device=device, dtype=torch.float32), dt_long),
+                torch.zeros((T, T), device=device, dtype=torch.float32),
+            )
+            v6 = idx >= 5
+            v8 = idx >= 7
+            v12 = idx >= 11
+            self._cached_long_masks = {
+                "6L": in_long_ext & v6.unsqueeze(1) & v6.unsqueeze(0),
+                "8L": in_long & v8.unsqueeze(1) & v8.unsqueeze(0),
+                "12L": in_long & v12.unsqueeze(1) & v12.unsqueeze(0),
+            }
 
         self._cached_T = T
         self._cached_device = device
@@ -166,12 +211,51 @@ class OnlineEpisodicPrior(nn.Module):
             ak = self.ALPHAS[k]
             probs = (c_k + ak * probs) / (n_k + ak)
 
+        # Direction 2A: Tier-2 Hierarchical Long-Range Hippocampus (6L disjoint + exact 8L + exact 12L)
+        if self.long_window > 0:
+            long_decay_mat = self._cached_long_decay_mat
+            long_masks = self._cached_long_masks
+            assert long_decay_mat is not None
+
+            # Tier-2A: Long-Range Order-6 strictly beyond Tier-1 short window (dt in (W, W_long])
+            if T > self.window + 1:
+                k6 = keys[6]
+                eq6l = (k6.unsqueeze(2) == k6.unsqueeze(1)) & long_masks["6L"].unsqueeze(0)
+                w6l = eq6l.float() * long_decay_mat.unsqueeze(0)
+                n6l = w6l.sum(dim=-1, keepdim=True)
+                c6l = torch.bmm(w6l, y_oh)
+                probs = (c6l + self.ALPHA_6L * probs) / (n6l + self.ALPHA_6L)
+
+            # Tier-2B: Exact collision-free Order-8 (paired 32-bit int64 keys: k4_m4, k4)
+            if T > 7:
+                k4 = keys[4]
+                z4 = torch.zeros((B, 4), device=device, dtype=torch.int64)
+                k4_m4 = torch.cat([z4, k4[:, :-4]], dim=1)
+                eq4 = k4.unsqueeze(2) == k4.unsqueeze(1)
+                eq4_m4 = k4_m4.unsqueeze(2) == k4_m4.unsqueeze(1)
+                eq8 = eq4 & eq4_m4 & long_masks["8L"].unsqueeze(0)
+                w8 = eq8.float() * long_decay_mat.unsqueeze(0)
+                n8 = w8.sum(dim=-1, keepdim=True)
+                c8 = torch.bmm(w8, y_oh)
+                probs = (c8 + self.ALPHA_8L * probs) / (n8 + self.ALPHA_8L)
+
+                # Tier-2C: Exact collision-free Order-12 (triplet 32-bit keys: k4_m8, k4_m4, k4)
+                if T > 11:
+                    k4_m8 = torch.cat([z4, k4_m4[:, :-4]], dim=1)
+                    eq12 = eq8 & (k4_m8.unsqueeze(2) == k4_m8.unsqueeze(1)) & long_masks["12L"].unsqueeze(0)
+                    w12 = eq12.float() * long_decay_mat.unsqueeze(0)
+                    n12 = w12.sum(dim=-1, keepdim=True)
+                    c12 = torch.bmm(w12, y_oh)
+                    probs = (c12 + self.ALPHA_12L * probs) / (n12 + self.ALPHA_12L)
+
         log_p_next = torch.log(probs.clamp(min=1e-12))
         log_p_next = torch.log_softmax(log_p_next, dim=-1)
         p_norm = torch.exp(log_p_next)
-        # Note (V5 checkpoint parity): unary `-` binds outside `.clamp(0, 8)`, yielding 0.0 for trained V5 weights
-        # (matched identically by epzip_cpp/priors_and_ac.hpp for 7.6e-6 parity). Wrap `(-(p_norm * ...)).clamp(...)` for V6 retraining.
-        entropy_next = -(p_norm * (log_p_next / LN2)).sum(dim=-1).clamp(min=0.0, max=8.0)
+        if self.fix_entropy:
+            entropy_next = (-(p_norm * (log_p_next / LN2)).sum(dim=-1)).clamp(min=0.0, max=8.0)
+        else:
+            # Legacy V5 checkpoint parity: unary `-` binds outside `.clamp(0, 8)`, yielding 0.0
+            entropy_next = -(p_norm * (log_p_next / LN2)).sum(dim=-1).clamp(min=0.0, max=8.0)
 
         # Strictly causal surprise of current byte x_t scored by P_epi(x_t | x_{<t})
         surprise_curr = torch.full((B, T), 8.0, device=device, dtype=torch.float32)
@@ -200,8 +284,8 @@ class OnlineEpisodicPrior(nn.Module):
     def init_step_state(self, batch_size: int, device: torch.device) -> dict:
         """Initialize fixed O(1)-memory ring-buffer state for streaming inference."""
         W = self.window
-        return {
-            "hist": torch.zeros((batch_size, 6), dtype=torch.int64, device=device),
+        st = {
+            "hist": torch.zeros((batch_size, 12), dtype=torch.int64, device=device),
             "step_idx": 0,
             "prev_log_p": torch.full((batch_size, 256), -math.log(256.0), dtype=torch.float32, device=device),
             "prev_keys": {k: torch.zeros((batch_size,), dtype=torch.int64, device=device) for k in self.ORDERS},
@@ -210,6 +294,15 @@ class OnlineEpisodicPrior(nn.Module):
             "ring_ts": torch.full((batch_size, W), -1, dtype=torch.int64, device=device),
             "ring_keys": {k: torch.zeros((batch_size, W), dtype=torch.int64, device=device) for k in self.ORDERS},
         }
+        if self.long_window > 0:
+            # Exact O(1)-memory rolling hash maps per batch item for Tier-2 (6L, 8L, 12L)
+            wl = self.long_window
+            st["long_ring"] = [[None] * wl for _ in range(batch_size)]
+            st["long_idx6"] = [{} for _ in range(batch_size)]
+            st["long_idx8"] = [{} for _ in range(batch_size)]
+            st["long_idx12"] = [{} for _ in range(batch_size)]
+            st["prev_long_keys"] = [(0, (0, 0), (0, 0, 0)) for _ in range(batch_size)]
+        return st
 
     @torch.no_grad()
     def step(
@@ -236,16 +329,48 @@ class OnlineEpisodicPrior(nn.Module):
             for k in self.ORDERS:
                 state["ring_keys"][k][:, slot] = state["prev_keys"][k]
 
-        # 3. Update rolling 6-byte history & compute current exact collision-free context keys
-        hist = torch.cat([state["hist"][:, 1:], x64.unsqueeze(1)], dim=1)  # (B, 6)
-        k1 = hist[:, 5]
-        k2 = (hist[:, 4] << 8) | k1
-        k3 = (hist[:, 3] << 16) | k2
-        k4 = (hist[:, 2] << 24) | k3
-        k6 = (hist[:, 0] << 40) | (hist[:, 1] << 32) | k4
+            if self.long_window > 0:
+                wl = self.long_window
+                lslot = (t - 1) % wl
+                x_list = x64.tolist()
+                for bi in range(B):
+                    ring = state["long_ring"][bi]
+                    old = ring[lslot]
+                    if old is not None:
+                        old_ts, _, ok6, ok8, ok12 = old
+                        # Lazy clean oldest entry from front of matching list
+                        for dmap, okey in (
+                            (state["long_idx6"][bi], ok6),
+                            (state["long_idx8"][bi], ok8),
+                            (state["long_idx12"][bi], ok12),
+                        ):
+                            lst = dmap.get(okey)
+                            if lst is not None:
+                                if lst and lst[0][0] == old_ts:
+                                    lst.pop(0)
+                                    if not lst:
+                                        del dmap[okey]
+                    pk6, pk8, pk12 = state["prev_long_keys"][bi]
+                    nb = int(x_list[bi])
+                    ts_prev = t - 1
+                    ring[lslot] = (ts_prev, nb, pk6, pk8, pk12)
+                    if ts_prev >= 5:
+                        state["long_idx6"][bi].setdefault(pk6, []).append((ts_prev, nb))
+                    if ts_prev >= 7:
+                        state["long_idx8"][bi].setdefault(pk8, []).append((ts_prev, nb))
+                    if ts_prev >= 11:
+                        state["long_idx12"][bi].setdefault(pk12, []).append((ts_prev, nb))
+
+        # 3. Update rolling 12-byte history & compute current exact collision-free context keys
+        hist = torch.cat([state["hist"][:, 1:], x64.unsqueeze(1)], dim=1)  # (B, 12)
+        k1 = hist[:, 11]
+        k2 = (hist[:, 10] << 8) | k1
+        k3 = (hist[:, 9] << 16) | k2
+        k4 = (hist[:, 8] << 24) | k3
+        k6 = (hist[:, 6] << 40) | (hist[:, 7] << 32) | k4
         cur_keys = {1: k1, 2: k2, 3: k3, 4: k4, 6: k6}
 
-        # 4. Query ring buffer for all valid past timestamps s in [max(0, t-W), t-1]
+        # 4. Query Tier-1 ring buffer for all valid past timestamps s in [max(0, t-W), t-1]
         ring_ts = state["ring_ts"]  # (B, W)
         dt = t - ring_ts
         valid_base = (ring_ts >= 0) & (dt >= 1) & (dt <= W)
@@ -276,11 +401,95 @@ class OnlineEpisodicPrior(nn.Module):
                 ak = self.ALPHAS[k]
                 probs = (c_k + ak * probs) / (n_k + ak)
 
+        # 5. Tier-2 Hierarchical Long-Range Hippocampus (6L disjoint + exact 8L + exact 12L)
+        if self.long_window > 0:
+            wl = self.long_window
+            ld = self.long_decay
+            h_list = hist.tolist()
+            k6_list = k6.tolist()
+            new_prev_long = []
+            probs_cpu = None
+            for bi in range(B):
+                hb = h_list[bi]
+                ck4 = (hb[8] << 24) | (hb[9] << 16) | (hb[10] << 8) | hb[11]
+                ck4_m4 = (hb[4] << 24) | (hb[5] << 16) | (hb[6] << 8) | hb[7]
+                ck4_m8 = (hb[0] << 24) | (hb[1] << 16) | (hb[2] << 8) | hb[3]
+                ck6 = int(k6_list[bi])
+                ck8 = (ck4_m4, ck4)
+                ck12 = (ck4_m8, ck4_m4, ck4)
+                new_prev_long.append((ck6, ck8, ck12))
+
+                m6l = state["long_idx6"][bi].get(ck6) if (t >= W + 1 and t >= 5) else None
+                m8l = state["long_idx8"][bi].get(ck8) if (t >= 7) else None
+                m12l = state["long_idx12"][bi].get(ck12) if (t >= 11) else None
+                if not m6l and not m8l and not m12l:
+                    continue
+                if probs_cpu is None:
+                    probs_cpu = probs.cpu().numpy()
+                pb = probs_cpu[bi]
+
+                # 6L (strictly dt in (W, wl])
+                if m6l:
+                    n_k = 0.0
+                    c_map = {}
+                    for ts_s, nb in m6l:
+                        d_s = t - ts_s
+                        if W < d_s <= wl:
+                            w = ld ** d_s
+                            n_k += w
+                            c_map[nb] = c_map.get(nb, 0.0) + w
+                    if n_k > 0.0:
+                        ak = self.ALPHA_6L
+                        pb *= ak / (n_k + ak)
+                        inv_d = 1.0 / (n_k + ak)
+                        for nb, cw in c_map.items():
+                            pb[nb] += cw * inv_d
+
+                # 8L (dt in [1, wl])
+                if m8l:
+                    n_k = 0.0
+                    c_map = {}
+                    for ts_s, nb in m8l:
+                        d_s = t - ts_s
+                        if 1 <= d_s <= wl:
+                            w = ld ** d_s
+                            n_k += w
+                            c_map[nb] = c_map.get(nb, 0.0) + w
+                    if n_k > 0.0:
+                        ak = self.ALPHA_8L
+                        pb *= ak / (n_k + ak)
+                        inv_d = 1.0 / (n_k + ak)
+                        for nb, cw in c_map.items():
+                            pb[nb] += cw * inv_d
+
+                # 12L (dt in [1, wl])
+                if m12l:
+                    n_k = 0.0
+                    c_map = {}
+                    for ts_s, nb in m12l:
+                        d_s = t - ts_s
+                        if 1 <= d_s <= wl:
+                            w = ld ** d_s
+                            n_k += w
+                            c_map[nb] = c_map.get(nb, 0.0) + w
+                    if n_k > 0.0:
+                        ak = self.ALPHA_12L
+                        pb *= ak / (n_k + ak)
+                        inv_d = 1.0 / (n_k + ak)
+                        for nb, cw in c_map.items():
+                            pb[nb] += cw * inv_d
+
+            if probs_cpu is not None:
+                probs = torch.from_numpy(probs_cpu).to(device=device, dtype=torch.float32)
+            state["prev_long_keys"] = new_prev_long
+
         log_p_next = torch.log_softmax(torch.log(probs.clamp(min=1e-12)), dim=-1)
         p_norm = torch.exp(log_p_next)
-        # Note (V5 checkpoint parity): unary `-` binds outside `.clamp(0, 8)`, yielding 0.0 for trained V5 weights
-        # (matched identically by epzip_cpp/priors_and_ac.hpp for 7.6e-6 parity). Wrap `(-(p_norm * ...)).clamp(...)` for V6 retraining.
-        entropy_next = -(p_norm * (log_p_next / LN2)).sum(dim=-1).clamp(min=0.0, max=8.0)
+        if self.fix_entropy:
+            entropy_next = (-(p_norm * (log_p_next / LN2)).sum(dim=-1)).clamp(min=0.0, max=8.0)
+        else:
+            # Legacy V5 checkpoint parity: unary `-` binds outside `.clamp(0, 8)`, yielding 0.0
+            entropy_next = -(p_norm * (log_p_next / LN2)).sum(dim=-1).clamp(min=0.0, max=8.0)
 
         s_norm = (surprise_curr - 4.0) / 2.5
         h_norm = (entropy_next - 4.0) / 2.5

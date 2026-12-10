@@ -12,11 +12,14 @@ Covers:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import math
 from typing import Dict, Optional, Tuple
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+LN2 = math.log(2.0)
 
 from .backbone import (
     CausalDepthwiseConv1d,
@@ -67,10 +70,16 @@ class ModelConfig:
     episodic_gate_init_bias: float = -2.0 # Neural-first init for episodic fusion gate
     delta_chunk_size: int = 32            # Chunk size for chunkwise_gated_delta_rule
     use_ood_adaptive_gate: bool = False   # V5 Phase 2: causal surprise-gap EMA OOD gate calibration
-    ood_ema_rho: float = 0.96             # EMA retention (~17-byte half-life) for S_stat - S_epi
+    ood_ema_rho: float = 0.96             # EMA retention (~17-byte half-life) for S_ref - S_epi
     ood_gate_threshold: float = 1.4       # Bits of episodic advantage above which OOD shift triggers (0 in-domain tax!)
     ood_gate_slope: float = 2.5           # Sigmoid sharpness for tau_t = sigmoid(slope * (ema_d - thr))
     ood_neural_damp: float = 0.55         # Cooling factor on overconfident in-domain neural logits under extreme OOD
+
+    # V5.1: Exact h_epi Shannon entropy fix, Neural-Surprise OOD Gate (ZeroStatic), Dual-Scale Long-Range Hippocampus
+    fix_episodic_entropy: bool = False    # True => exact Shannon entropy (-(p*log2 p).sum()).clamp(0,8)
+    episodic_long_window: int = 0         # Tier-2 O(1) long-range hippocampus window (e.g., 65536 = 64 KB)
+    episodic_long_decay: float = 0.99998  # Tier-2 exponential recency decay (half-life ~34.7 KB)
+    ood_gate_source: str = "auto"         # "auto" (static if present else neural), "static", or "neural"
 
     vocab_size: int = 256
     d_model: int = 384
@@ -620,6 +629,244 @@ def get_v5_configs(scale: str = "small6") -> Dict[str, ModelConfig]:
     }
 
 
+def get_v51_configs(scale: str = "base") -> Dict[str, ModelConfig]:
+    """Return V5.1 Scaling, h_epi Fix, Neural-OOD ZeroStatic, Dual-Scale 64KB & External Architecture Baselines."""
+    if scale not in SCALE_PRESETS:
+        raise ValueError(f"Unknown scale '{scale}'. Choose from {list(SCALE_PRESETS.keys())}")
+    sp = SCALE_PRESETS[scale]
+    dm, nl, nh = sp["d_model"], sp["n_layers"], sp["n_heads"]
+    # Ensure ffn_hidden is a multiple of 64 for AVX-512/AVX2/Triton alignment across ALL scales (large: 512*2.75=1408)
+    ffn_m = 2.75 if scale == "large" else 2.667
+    tf_ffn_m = 2.875 if scale == "large" else 2.84
+
+    return {
+        # --- V5.1 Flagships (Exact h_epi + Dual-Scale 64KB Hippocampus + OOD Gate) ---
+        "V51_Hipp_BF16": ModelConfig(
+            name="V51_Hipp_BF16",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            fix_episodic_entropy=True,
+            episodic_long_window=65536,
+            episodic_long_decay=0.99998,
+            ood_gate_source="static",
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        ),
+        "V51_Hipp_BitNet": ModelConfig(
+            name="V51_Hipp_BitNet",
+            backbone_type="delta_ssm",
+            use_bitlinear=True,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            fix_episodic_entropy=True,
+            episodic_long_window=65536,
+            episodic_long_decay=0.99998,
+            ood_gate_source="static",
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        ),
+        # --- V5.1 ZeroStatic (<3 MB 1.58-bit, 0 MB static table!) with Neural-Surprise OOD Gate ---
+        "V51_ZeroStatic_BitNet": ModelConfig(
+            name="V51_ZeroStatic_BitNet",
+            backbone_type="delta_ssm",
+            use_bitlinear=True,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=False,
+            use_prior_residual=False,
+            aux_neural_loss_weight=0.5,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            ood_gate_source="neural",
+            ood_gate_threshold=0.8,
+            ood_gate_slope=2.5,
+            ood_neural_damp=0.55,
+            fix_episodic_entropy=True,
+            episodic_long_window=65536,
+            episodic_long_decay=0.99998,
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        ),
+        "V51_ZeroStatic_BF16": ModelConfig(
+            name="V51_ZeroStatic_BF16",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=False,
+            use_prior_residual=False,
+            aux_neural_loss_weight=0.5,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            ood_gate_source="neural",
+            ood_gate_threshold=0.8,
+            ood_gate_slope=2.5,
+            ood_neural_damp=0.55,
+            fix_episodic_entropy=True,
+            episodic_long_window=65536,
+            episodic_long_decay=0.99998,
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        ),
+        # --- Single-Variable Controlled Ablations: Exact h_epi Fix (Short-Only W=2048) ---
+        "V51_Abl_HepiLegacy_BF16": ModelConfig(
+            name="V51_Abl_HepiLegacy_BF16",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            fix_episodic_entropy=False,
+            episodic_long_window=0,
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        ),
+        "V51_Abl_HepiFixed_BF16": ModelConfig(
+            name="V51_Abl_HepiFixed_BF16",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            fix_episodic_entropy=True,
+            episodic_long_window=0,
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        ),
+        # --- External Architecture Baselines (Matched Parameters & Exact Same Token Budget) ---
+        # Gated DeltaNet (Yang et al., ICLR 2025): ShortConv + L2-norm Q/K + Gated Delta Rule + SwiGLU (no priors/FiLM)
+        "Ext_GatedDeltaNet_BF16": ModelConfig(
+            name="Ext_GatedDeltaNet_BF16",
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=False,
+            use_prior_residual=False,
+            use_entropy_film=False,
+            use_episodic_prior=False,
+            use_episodic_residual=False,
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        ),
+        # Gated Linear Attention (Yang et al., ICML 2024): pure neural linear SSM baseline
+        "Ext_GLA_BF16": ModelConfig(
+            name="Ext_GLA_BF16",
+            backbone_type="linear_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=False,
+            use_prior_residual=False,
+            use_entropy_film=False,
+            use_episodic_prior=False,
+            use_episodic_residual=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        ),
+        # Standard RoPE Transformer (LLaMA-style RMSNorm + RoPE + SwiGLU, pure neural)
+        "Ext_RoPE_Transformer_BF16": ModelConfig(
+            name="Ext_RoPE_Transformer_BF16",
+            backbone_type="transformer",
+            use_bitlinear=False,
+            chunk_mode="none",
+            use_static_prior=False,
+            use_prior_residual=False,
+            use_entropy_film=False,
+            use_episodic_prior=False,
+            use_episodic_residual=False,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=tf_ffn_m,
+            max_seq_len=2048,
+        ),
+    }
+
+
 def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
     """Return all V1-V4 matched-parameter configs at scale in {small, small6, base, large}."""
     if scale not in SCALE_PRESETS:
@@ -852,6 +1099,7 @@ def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
     }
     cfgs.update(get_v4_configs(scale))
     cfgs.update(get_v5_configs(scale))
+    cfgs.update(get_v51_configs(scale))
     return cfgs
 
 
@@ -895,7 +1143,13 @@ class EPBitNetModel(nn.Module):
         self.byte_emb = nn.Embedding(cfg.vocab_size, emb_dim)
 
         self.episodic_prior = (
-            OnlineEpisodicPrior(window=cfg.episodic_window, decay=cfg.episodic_decay)
+            OnlineEpisodicPrior(
+                window=cfg.episodic_window,
+                decay=cfg.episodic_decay,
+                fix_entropy=cfg.fix_episodic_entropy,
+                long_window=cfg.episodic_long_window,
+                long_decay=cfg.episodic_long_decay,
+            )
             if cfg.use_episodic_prior
             else None
         )
@@ -1254,14 +1508,28 @@ class EPBitNetModel(nn.Module):
         ood_tau: Optional[torch.Tensor] = None
         if (
             self.cfg.use_ood_adaptive_gate
-            and surprise_stat is not None
             and surprise_epi is not None
             and self.episodic_gate is not None
         ):
-            # Strictly causal EMA of (S_stat - S_epi): negative in-domain (~ -1.8 bits), positive OOD (+2..+4 bits)
-            ema_d = self._causal_ema(surprise_stat - surprise_epi, self.cfg.ood_ema_rho)
-            ood_tau = torch.sigmoid(self.cfg.ood_gate_slope * (ema_d - self.cfg.ood_gate_threshold)).unsqueeze(-1)
-            stats["ood_tau_mean"] = float(ood_tau.detach().mean().item())
+            src = self.cfg.ood_gate_source
+            surp_ref: Optional[torch.Tensor] = None
+            if src == "static" or (src == "auto" and surprise_stat is not None):
+                surp_ref = surprise_stat
+            elif src == "neural" or (src == "auto" and surprise_stat is None):
+                # Strictly causal neural surprise: S_neural(x_t) = -log2 P_neural(x_t | x_{<t})
+                with torch.no_grad():
+                    surp_neural = torch.full((B, T), 8.0, device=x.device, dtype=torch.float32)
+                    if T > 1:
+                        prev_nlp = F.log_softmax(neural_logits[:, :-1, :].detach().float(), dim=-1)
+                        cur_nlp = prev_nlp.gather(2, x[:, 1:].long().unsqueeze(-1)).squeeze(-1)
+                        surp_neural[:, 1:] = (-cur_nlp / LN2).clamp(min=0.0, max=20.0)
+                surp_ref = surp_neural
+
+            if surp_ref is not None:
+                # Strictly causal EMA of (S_ref - S_epi): negative in-domain, positive OOD
+                ema_d = self._causal_ema(surp_ref - surprise_epi, self.cfg.ood_ema_rho)
+                ood_tau = torch.sigmoid(self.cfg.ood_gate_slope * (ema_d - self.cfg.ood_gate_threshold)).unsqueeze(-1)
+                stats["ood_tau_mean"] = float(ood_tau.detach().mean().item())
 
         if ood_tau is not None:
             # Asymmetric OOD-Calibrated Tri-System Log-Opinion Pool:
@@ -1361,6 +1629,7 @@ class EPBitNetModel(nn.Module):
             "episodic_state": self.episodic_prior.init_step_state(batch_size, device) if self.episodic_prior is not None else None,
             "block_states": [blk.init_state(batch_size, device, dtype) for blk in self.blocks],
             "ood_ema_d": torch.zeros((batch_size,), dtype=torch.float32, device=device),
+            "prev_neural_lp": torch.full((batch_size, self.cfg.vocab_size), -math.log(float(self.cfg.vocab_size)), dtype=torch.float32, device=device),
             "step_idx": 0,
             "last_active_t": torch.zeros((batch_size,), dtype=torch.int64, device=device),
             "active_count": 0,
@@ -1487,14 +1756,26 @@ class EPBitNetModel(nn.Module):
 
         h = self.final_norm(h)
         neural_logits = self.lm_head(h)
+        surp_ref: Optional[torch.Tensor] = None
         if (
             self.cfg.use_ood_adaptive_gate
-            and surp_stat is not None
             and surp_epi is not None
             and self.episodic_gate is not None
         ):
+            src = self.cfg.ood_gate_source
+            if src == "static" or (src == "auto" and surp_stat is not None):
+                surp_ref = surp_stat
+            elif src == "neural" or (src == "auto" and surp_stat is None):
+                prev_nlp = state.get("prev_neural_lp")
+                if prev_nlp is None:
+                    prev_nlp = torch.full((B, self.cfg.vocab_size), -math.log(float(self.cfg.vocab_size)), dtype=torch.float32, device=device)
+                cur_nlp = prev_nlp.gather(1, x_t.long().unsqueeze(-1)).squeeze(-1)
+                surp_ref = (-cur_nlp / LN2).clamp(min=0.0, max=20.0)
+                state["prev_neural_lp"] = F.log_softmax(neural_logits.float(), dim=-1)
+
+        if surp_ref is not None:
             rho = self.cfg.ood_ema_rho
-            ema_d = rho * state["ood_ema_d"] + (1.0 - rho) * (surp_stat - surp_epi)
+            ema_d = rho * state["ood_ema_d"] + (1.0 - rho) * (surp_ref - surp_epi)
             state["ood_ema_d"] = ema_d
             tau = torch.sigmoid(self.cfg.ood_gate_slope * (ema_d - self.cfg.ood_gate_threshold)).unsqueeze(-1).to(neural_logits.dtype)
             base_neural_lp = F.log_softmax(neural_logits.float(), dim=-1).to(neural_logits.dtype)

@@ -9,6 +9,7 @@ __pycache__/
 data/enwik8
 data/enwik8.zip
 data/prior_cache/
+data/public_ood/
 
 # Model checkpoints & scratch experiment outputs
 *.pt
@@ -20,6 +21,7 @@ results/colab_verify/
 
 # Private local outreach/interview notes (do NOT push to public GitHub!)
 paper/UESTC_Lab_Outreach_and_Interview_Guide.md
+results/V51_中文复盘速通卡.md
 
 # Packaged upload archives & LaTeX build artifacts
 ep_bitnet_colab.zip
@@ -34,3 +36,4 @@ paper/*.toc
 *.epz
 *.f32
 *.dict
+*.7z
