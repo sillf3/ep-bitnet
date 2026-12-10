@@ -1,0 +1,106 @@
+{
+  "task": "carry_arith",
+  "model": "V6_Pure_Reasoner_R2_BF16",
+  "scale": "small",
+  "size": {
+    "total_params": 3710278.0,
+    "total_params_m": 3.710278,
+    "bit_params_m": 0.0,
+    "fp16_params_m": 3.710278,
+    "quant_ratio": 0.0,
+    "bf16_size_mb": 7.076793670654297,
+    "packed_size_mb": 7.076793670654297
+  },
+  "steps": 2200,
+  "train_time_s": 155.81,
+  "eval": {
+    "ID_5dig_rand": {
+      "R1": {
+        "exact_acc": 0.0156,
+        "byte_acc": 0.6888,
+        "n_samples": 1024
+      },
+      "R2": {
+        "exact_acc": 0.0186,
+        "byte_acc": 0.6888,
+        "n_samples": 1024
+      },
+      "R3": {
+        "exact_acc": 0.0186,
+        "byte_acc": 0.6896,
+        "n_samples": 1024
+      }
+    },
+    "ID_5dig_adv": {
+      "R1": {
+        "exact_acc": 0.9883,
+        "byte_acc": 0.998,
+        "n_samples": 1024
+      },
+      "R2": {
+        "exact_acc": 0.9893,
+        "byte_acc": 0.9982,
+        "n_samples": 1024
+      },
+      "R3": {
+        "exact_acc": 0.9873,
+        "byte_acc": 0.9979,
+        "n_samples": 1024
+      }
+    },
+    "OOD_6dig_adv": {
+      "R1": {
+        "exact_acc": 0.417,
+        "byte_acc": 0.9142,
+        "n_samples": 1024
+      },
+      "R2": {
+        "exact_acc": 0.4219,
+        "byte_acc": 0.9143,
+        "n_samples": 1024
+      },
+      "R3": {
+        "exact_acc": 0.4219,
+        "byte_acc": 0.9139,
+        "n_samples": 1024
+      }
+    }
+  },
+  "curve": [
+    {
+      "step": 440,
+      "loss": 0.971,
+      "snap_exact_acc": 0.3008,
+      "snap_byte_acc": 0.8522,
+      "t_s": 30.6
+    },
+    {
+      "step": 880,
+      "loss": 0.8477,
+      "snap_exact_acc": 0.3398,
+      "snap_byte_acc": 0.8815,
+      "t_s": 61.1
+    },
+    {
+      "step": 1320,
+      "loss": 0.613,
+      "snap_exact_acc": 0.7383,
+      "snap_byte_acc": 0.9564,
+      "t_s": 91.5
+    },
+    {
+      "step": 1760,
+      "loss": 0.505,
+      "snap_exact_acc": 0.9297,
+      "snap_byte_acc": 0.9883,
+      "t_s": 122.2
+    },
+    {
+      "step": 2200,
+      "loss": 0.4787,
+      "snap_exact_acc": 0.9961,
+      "snap_byte_acc": 0.9993,
+      "t_s": 152.8
+    }
+  ]
+}

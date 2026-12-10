@@ -29,6 +29,7 @@ from .backbone import (
     TransformerBlock,
 )
 from .hippocampus import OnlineEpisodicPrior, SurpriseGatedDeltaBlock
+from .v6_reasoner import SequentialByteMTP, SurpriseManifoldHC, TopDownFeedbackBridge
 from .bitlinear import RMSNorm, make_linear
 from .chunking import (
     CausalPatcher,
@@ -80,6 +81,17 @@ class ModelConfig:
     episodic_long_window: int = 0         # Tier-2 O(1) long-range hippocampus window (e.g., 65536 = 64 KB)
     episodic_long_decay: float = 0.99998  # Tier-2 exponential recency decay (half-life ~34.7 KB)
     ood_gate_source: str = "auto"         # "auto" (static if present else neural), "static", or "neural"
+
+    # V6: Reasoner (Surprise-mHC + Shared-Weight Recurrent Reasoning Loops + Sequential Byte-MTP + Tier-2 3L)
+    episodic_long_order3: bool = False    # V6 bonus: Tier-2 disjoint 3L (1 UTF-8 Chinese char = 3 bytes!)
+    use_mhc: bool = False                 # Module A: Surprise-Modulated Manifold-Constrained Hyper-Connections
+    mhc_streams: int = 4                  # Parallel residual streams K (Stream 0=anchor, K-1=scratchpad)
+    mhc_sinkhorn_iters: int = 4           # Log-domain Sinkhorn-Knopp iterations (spectral norm <= 1.0)
+    reasoning_loops: int = 1              # Module B: Shared-weight recurrent reasoning passes R (1=V5.1)
+    loop_aux_loss_weight: float = 0.0     # Deep supervision auxiliary loss weight on loops r < R-1
+    loop_early_exit_thr: float = -1.0     # Optional inference-only surprise-gated early exit (>=0 active)
+    mtp_num_heads: int = 0                # Module C: Sequential Byte-MTP heads (3 => MTP-4: t+1..t+4)
+    mtp_loss_weight: float = 0.0          # Auxiliary loss weight for MTP heads during training
 
     vocab_size: int = 256
     d_model: int = 384
@@ -867,6 +879,153 @@ def get_v51_configs(scale: str = "base") -> Dict[str, ModelConfig]:
     }
 
 
+def get_v6_configs(scale: str = "base") -> Dict[str, ModelConfig]:
+    """Return V6-Reasoner ablation, flagship, and Track-1 pure-reasoning configs."""
+    if scale not in SCALE_PRESETS:
+        raise ValueError(f"Unknown scale '{scale}'. Choose from {list(SCALE_PRESETS.keys())}")
+    sp = SCALE_PRESETS[scale]
+    dm, nl, nh = sp["d_model"], sp["n_layers"], sp["n_heads"]
+    ffn_m = 2.75 if scale == "large" else 2.667
+
+    def _base_v6(name: str, **overrides) -> ModelConfig:
+        kw = dict(
+            name=name,
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=True,
+            use_prior_residual=True,
+            prior_dropout=0.5,
+            aux_neural_loss_weight=0.5,
+            prior_gate_init_bias=-2.0,
+            use_entropy_film=True,
+            use_episodic_prior=True,
+            use_episodic_residual=True,
+            episodic_dropout=0.5,
+            episodic_gate_init_bias=-2.0,
+            use_ood_adaptive_gate=True,
+            fix_episodic_entropy=True,
+            episodic_long_window=65536,
+            episodic_long_decay=0.99998,
+            episodic_long_order3=True,
+            ood_gate_source="static",
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        )
+        kw.update(overrides)
+        return ModelConfig(**kw)
+
+    def _pure_v6(name: str, **overrides) -> ModelConfig:
+        kw = dict(
+            name=name,
+            backbone_type="delta_ssm",
+            use_bitlinear=False,
+            single_norm=True,
+            chunk_mode="none",
+            use_static_prior=False,
+            use_prior_residual=False,
+            use_entropy_film=False,
+            use_episodic_prior=False,
+            use_episodic_residual=False,
+            delta_chunk_size=64,
+            d_model=dm,
+            n_layers=nl,
+            n_heads=nh,
+            ffn_mult=ffn_m,
+            max_seq_len=2048,
+        )
+        kw.update(overrides)
+        return ModelConfig(**kw)
+
+    return {
+        # --- Track 2: enwik8 & Public OOD Ablations & Flagships ---
+        "V6_Abl_mHC_BF16": _base_v6(
+            "V6_Abl_mHC_BF16",
+            use_mhc=True,
+            mhc_streams=4,
+            mhc_sinkhorn_iters=4,
+            reasoning_loops=1,
+            mtp_num_heads=0,
+        ),
+        "V6_Abl_MTP4_BF16": _base_v6(
+            "V6_Abl_MTP4_BF16",
+            use_mhc=False,
+            reasoning_loops=1,
+            mtp_num_heads=3,
+            mtp_loss_weight=0.3,
+        ),
+        "V6_Abl_mHC_LoopR2_BF16": _base_v6(
+            "V6_Abl_mHC_LoopR2_BF16",
+            use_mhc=True,
+            mhc_streams=4,
+            mhc_sinkhorn_iters=4,
+            reasoning_loops=2,
+            loop_aux_loss_weight=0.1,
+            mtp_num_heads=0,
+        ),
+        "V6_Full_BF16": _base_v6(
+            "V6_Full_BF16",
+            use_mhc=True,
+            mhc_streams=4,
+            mhc_sinkhorn_iters=4,
+            reasoning_loops=2,
+            loop_aux_loss_weight=0.1,
+            mtp_num_heads=3,
+            mtp_loss_weight=0.3,
+        ),
+        "V6_Full_BitNet": _base_v6(
+            "V6_Full_BitNet",
+            use_bitlinear=True,
+            use_mhc=True,
+            mhc_streams=4,
+            mhc_sinkhorn_iters=4,
+            reasoning_loops=2,
+            loop_aux_loss_weight=0.1,
+            mtp_num_heads=3,
+            mtp_loss_weight=0.3,
+        ),
+        "V6_ZeroStatic_BitNet": _base_v6(
+            "V6_ZeroStatic_BitNet",
+            use_bitlinear=True,
+            use_static_prior=False,
+            use_prior_residual=False,
+            ood_gate_source="neural",
+            ood_gate_threshold=0.8,
+            ood_gate_slope=2.5,
+            ood_neural_damp=0.55,
+            use_mhc=True,
+            mhc_streams=4,
+            mhc_sinkhorn_iters=4,
+            reasoning_loops=2,
+            loop_aux_loss_weight=0.1,
+            mtp_num_heads=3,
+            mtp_loss_weight=0.3,
+        ),
+        # --- Track 1: Pure Neural Hard Reasoning Suite (Zero Priors, Exact Parameter Match) ---
+        "V6_Pure_Base_R1_BF16": _pure_v6("V6_Pure_Base_R1_BF16", use_mhc=False, reasoning_loops=1),
+        "V6_Pure_mHC_R1_BF16": _pure_v6("V6_Pure_mHC_R1_BF16", use_mhc=True, mhc_streams=4, reasoning_loops=1),
+        "V6_Pure_LoopOnly_R2_BF16": _pure_v6(
+            "V6_Pure_LoopOnly_R2_BF16", use_mhc=False, reasoning_loops=2, loop_aux_loss_weight=0.3
+        ),
+        "V6_Pure_Reasoner_R2_BF16": _pure_v6(
+            "V6_Pure_Reasoner_R2_BF16", use_mhc=True, mhc_streams=4, reasoning_loops=2, loop_aux_loss_weight=0.3
+        ),
+        "V6_Pure_Reasoner_R2_BitNet": _pure_v6(
+            "V6_Pure_Reasoner_R2_BitNet",
+            use_bitlinear=True,
+            use_mhc=True,
+            mhc_streams=4,
+            reasoning_loops=2,
+            loop_aux_loss_weight=0.1,
+        ),
+    }
+
+
 def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
     """Return all V1-V4 matched-parameter configs at scale in {small, small6, base, large}."""
     if scale not in SCALE_PRESETS:
@@ -1100,6 +1259,7 @@ def get_ablation_configs(scale: str = "base") -> Dict[str, ModelConfig]:
     cfgs.update(get_v4_configs(scale))
     cfgs.update(get_v5_configs(scale))
     cfgs.update(get_v51_configs(scale))
+    cfgs.update(get_v6_configs(scale))
     return cfgs
 
 
@@ -1149,6 +1309,7 @@ class EPBitNetModel(nn.Module):
                 fix_entropy=cfg.fix_episodic_entropy,
                 long_window=cfg.episodic_long_window,
                 long_decay=cfg.episodic_long_decay,
+                long_order3=cfg.episodic_long_order3,
             )
             if cfg.use_episodic_prior
             else None
@@ -1260,6 +1421,57 @@ class EPBitNetModel(nn.Module):
         self.final_norm = RMSNorm(out_dim)
         self.lm_head = nn.Linear(out_dim, cfg.vocab_size, bias=False)
 
+        # V6 Module A: Surprise-Modulated Manifold-Constrained Hyper-Connections (mHC)
+        self.use_mhc = bool(cfg.use_mhc)
+        if self.use_mhc:
+            assert not self.is_hierarchical and not cfg.use_entropy_mod, (
+                "V6 SurpriseManifoldHC requires flat (non-hierarchical, non-MoD) backbone"
+            )
+            self.mhc_layers = nn.ModuleList(
+                [
+                    SurpriseManifoldHC(
+                        dim=cfg.d_model,
+                        n_streams=cfg.mhc_streams,
+                        ent_dim=self.base_ent_dim,
+                        sinkhorn_iters=cfg.mhc_sinkhorn_iters,
+                    )
+                    for _ in range(cfg.n_layers)
+                ]
+            )
+            out_w = torch.full((cfg.mhc_streams,), -1.0)
+            out_w[0] = 1.5
+            out_w[cfg.mhc_streams - 1] = -0.5
+            self.mhc_out_logits = nn.Parameter(out_w)
+        else:
+            self.mhc_layers = None
+            self.mhc_out_logits = None
+
+        # V6 Module B: Shared-Weight Recurrent Latent Reasoning Loops (Zero Extra BitLinear Weights)
+        self.reasoning_loops = int(max(1, cfg.reasoning_loops))
+        if self.reasoning_loops > 1:
+            assert not self.is_hierarchical and not cfg.use_entropy_mod, (
+                "V6 recurrent reasoning_loops requires flat (non-hierarchical, non-MoD) backbone"
+            )
+            self.loop_embs = nn.Parameter(torch.zeros(self.reasoning_loops, cfg.d_model))
+            nn.init.normal_(self.loop_embs, std=0.01)
+            # Independent readout norms for intermediate loops r = 0 .. R-2; final loop uses self.final_norm
+            self.loop_norms = nn.ModuleList([RMSNorm(cfg.d_model) for _ in range(self.reasoning_loops - 1)])
+            self.feedback_bridge = TopDownFeedbackBridge(
+                dim=cfg.d_model,
+                n_streams=cfg.mhc_streams if self.use_mhc else 1,
+                ent_dim=self.base_ent_dim,
+            )
+        else:
+            self.loop_embs = None
+            self.loop_norms = None
+            self.feedback_bridge = None
+
+        # V6 Module C: Lightweight Sequential Byte-MTP (t+2..t+1+M, shares byte_emb & lm_head)
+        if cfg.mtp_num_heads > 0:
+            self.mtp = SequentialByteMTP(dim=out_dim, num_heads=cfg.mtp_num_heads, hidden_mult=0.5)
+        else:
+            self.mtp = None
+
         if cfg.use_prior_residual:
             self.prior_gate = nn.Sequential(
                 nn.Linear(out_dim + self.base_ent_dim, 32),
@@ -1346,10 +1558,22 @@ class EPBitNetModel(nn.Module):
         active[:, 0] = True
         return active
 
+    def _readout_mhc(self, X: torch.Tensor) -> torch.Tensor:
+        w = F.softmax(self.mhc_out_logits.float(), dim=-1).to(X.dtype)
+        return torch.matmul(w, X)
+
+    def _loop_readout_norm(self, h: torch.Tensor, loop_idx: int) -> torch.Tensor:
+        if self.loop_norms is not None and loop_idx < len(self.loop_norms):
+            return self.loop_norms[loop_idx](h)
+        return self.final_norm(h)
+
     def forward(
         self,
         x: torch.Tensor,
         prior=None,
+        targets: Optional[torch.Tensor] = None,
+        num_loops: Optional[int] = None,
+        early_exit_thr: Optional[float] = None,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
         """Forward pass returning logits (B, T, 256) and diagnostic stats."""
         B, T = x.shape
@@ -1360,7 +1584,11 @@ class EPBitNetModel(nn.Module):
             "ood_tau_mean": 0.0,
             "active_compute_ratio": 1.0,
             "padded_compute_ratio": 1.0,
+            "early_exit_rate": 0.0,
         }
+        self._last_neural_logits: Optional[torch.Tensor] = None
+        self._last_loop_logits = []
+        self._last_mtp_logits = []
 
         log_p_next: Optional[torch.Tensor] = None
         log_p_epi: Optional[torch.Tensor] = None
@@ -1496,13 +1724,88 @@ class EPBitNetModel(nn.Module):
             stats["active_compute_ratio"] = (2.0 + n_mid * mid_ratio) / float(len(self.blocks))
             stats["padded_compute_ratio"] = (2.0 + n_mid * padded_ratio) / float(len(self.blocks))
         else:
-            for blk in self.blocks:
-                h = blk(h, e_feat=e_feat if self.cfg.use_entropy_film else None)
+            R_eff = int(num_loops) if num_loops is not None else self.reasoning_loops
+            if R_eff > 1 and self.feedback_bridge is None:
+                raise ValueError("num_loops > 1 requires a model initialized with reasoning_loops > 1")
+            ee_thr = (
+                early_exit_thr
+                if early_exit_thr is not None
+                else (self.cfg.loop_early_exit_thr if (not self.training and self.cfg.loop_early_exit_thr >= 0.0) else None)
+            )
+            film_e = e_feat if self.cfg.use_entropy_film else None
 
-        h = self.final_norm(h)
+            if R_eff == 1 and not self.use_mhc:
+                for blk in self.blocks:
+                    h = blk(h, e_feat=film_e)
+                h = self._loop_readout_norm(h, 0)
+            else:
+                h_anchor = h
+                X = h_anchor.unsqueeze(-2).repeat(1, 1, self.cfg.mhc_streams, 1) if self.use_mhc else None
+                h_loop_out = h_anchor
+                h_r0_norm: Optional[torch.Tensor] = None
+
+                for r in range(R_eff):
+                    le = (
+                        self.loop_embs[min(r, self.loop_embs.size(0) - 1)]
+                        if self.loop_embs is not None
+                        else None
+                    )
+                    if r == 0:
+                        if self.use_mhc:
+                            if le is not None:
+                                X = X + le.to(X.dtype)
+                        else:
+                            if le is not None:
+                                h = h + le.to(h.dtype)
+                    else:
+                        if self.use_mhc:
+                            X = self.feedback_bridge.forward_streams(h_anchor, X, h_loop_out, e_feat=e_feat)
+                            if le is not None:
+                                X = X + le.to(X.dtype)
+                        else:
+                            h = self.feedback_bridge.forward_single(h_anchor, h_loop_out, e_feat=e_feat)
+                            if le is not None:
+                                h = h + le.to(h.dtype)
+
+                    for idx, blk in enumerate(self.blocks):
+                        if self.use_mhc:
+                            h_in, gates = self.mhc_layers[idx].read_in(X, e_feat=e_feat)
+                            h_out = blk(h_in, e_feat=film_e)
+                            X = self.mhc_layers[idx].write_out(X, h_out - h_in, gates)
+                        else:
+                            h = blk(h, e_feat=film_e)
+
+                    h_loop_out = self._readout_mhc(X) if self.use_mhc else h
+                    if r < R_eff - 1:
+                        if r == 0 and ee_thr is not None and e_feat is not None:
+                            h_r0_norm = self._loop_readout_norm(h_loop_out, 0)
+                        if self.training and self.cfg.loop_aux_loss_weight > 0.0:
+                            h_mid_n = self._loop_readout_norm(h_loop_out, r)
+                            self._last_loop_logits.append(self.lm_head(h_mid_n))
+
+                h = self._loop_readout_norm(h_loop_out, R_eff - 1)
+                if ee_thr is not None and R_eff > 1 and h_r0_norm is not None and e_feat is not None:
+                    difficulty = 0.5 * e_feat[..., 0] + 0.5 * e_feat[..., 1]
+                    need_deep = difficulty > ee_thr
+                    need_deep[:, 0] = True
+                    h = torch.where(need_deep.unsqueeze(-1), h, h_r0_norm)
+                    active_loop_frac = float(need_deep.float().mean().item())
+                    stats["active_compute_ratio"] = (1.0 + (R_eff - 1) * active_loop_frac) / float(R_eff)
+                    stats["padded_compute_ratio"] = stats["active_compute_ratio"]
+                    stats["early_exit_rate"] = 1.0 - active_loop_frac
+
+        if self.is_hierarchical or self.cfg.use_entropy_mod:
+            h = self.final_norm(h)
         neural_logits = self.lm_head(h)
         logits = neural_logits
-        self._last_neural_logits: Optional[torch.Tensor] = None
+
+        if (
+            self.mtp is not None
+            and targets is not None
+            and self.training
+            and self.cfg.mtp_loss_weight > 0.0
+        ):
+            self._last_mtp_logits = self.mtp.forward_train(h, targets, self.byte_emb, self.lm_head)
 
         used_any_prior_residual = False
         ood_tau: Optional[torch.Tensor] = None
@@ -1622,9 +1925,11 @@ class EPBitNetModel(nn.Module):
         device: torch.device,
         dtype: torch.dtype,
         prior=None,
+        num_loops: Optional[int] = None,
     ) -> dict:
-        assert not self.is_hierarchical, "forward_step supports flat & Entropy-MoD models (V2-V4)."
-        return {
+        assert not self.is_hierarchical, "forward_step supports flat & Entropy-MoD models (V2-V6)."
+        R_eff = int(num_loops) if num_loops is not None else self.reasoning_loops
+        st = {
             "prior_state": prior.init_step_state(batch_size, device) if (self.has_static_signal and prior is not None) else None,
             "episodic_state": self.episodic_prior.init_step_state(batch_size, device) if self.episodic_prior is not None else None,
             "block_states": [blk.init_state(batch_size, device, dtype) for blk in self.blocks],
@@ -1633,7 +1938,15 @@ class EPBitNetModel(nn.Module):
             "step_idx": 0,
             "last_active_t": torch.zeros((batch_size,), dtype=torch.int64, device=device),
             "active_count": 0,
+            "num_loops": R_eff,
+            "last_h_final": None,
         }
+        if R_eff > 1:
+            st["loop_block_states"] = [
+                [blk.init_state(batch_size, device, dtype) for blk in self.blocks]
+                for _ in range(R_eff)
+            ]
+        return st
 
     @torch.no_grad()
     def forward_step(
@@ -1641,11 +1954,13 @@ class EPBitNetModel(nn.Module):
         x_t: torch.Tensor,  # (B,) int64
         state: dict,
         prior=None,
+        num_loops: Optional[int] = None,
+        early_exit_thr: Optional[float] = None,
     ) -> Tuple[torch.Tensor, dict]:
-        """Process ONE byte in O(1) state memory (Linear-SSM) or O(N) KV-cache (Transformer).
+        """Process ONE byte in O(1) state memory (Linear/Delta-SSM) or O(N) KV-cache (Transformer).
 
-        For Causal Entropy-MoD with B=1, predictable low-entropy bytes literally skip
-        middle layers 1..L-2 completely (0 FLOPs executed in deep core).
+        Supports V4 Causal Entropy-MoD, V5/V5.1 Dual-Scale Hippocampus + OOD Gate,
+        and V6 mHC + Shared-Weight Recurrent Reasoning Loops (exact match to parallel forward()).
         Returns logits (B, 256) and updated state.
         """
         B = x_t.size(0)
@@ -1750,11 +2065,85 @@ class EPBitNetModel(nn.Module):
 
             # Dense Layer L-1
             h, state["block_states"][-1] = self.blocks[-1].step(h, state["block_states"][-1], e_feat_t=film_e)
+            h = self.final_norm(h)
         else:
-            for i, blk in enumerate(self.blocks):
-                h, state["block_states"][i] = blk.step(h, state["block_states"][i], e_feat_t=film_e)
+            R_eff = int(num_loops) if num_loops is not None else int(state.get("num_loops", self.reasoning_loops))
+            ee_thr = (
+                early_exit_thr
+                if early_exit_thr is not None
+                else (self.cfg.loop_early_exit_thr if self.cfg.loop_early_exit_thr >= 0.0 else None)
+            )
+            if R_eff == 1 and not self.use_mhc:
+                for i, blk in enumerate(self.blocks):
+                    h, state["block_states"][i] = blk.step(h, state["block_states"][i], e_feat_t=film_e)
+                h = self._loop_readout_norm(h, 0)
+            else:
+                if R_eff > 1 and "loop_block_states" not in state:
+                    state["loop_block_states"] = [
+                        [blk.init_state(B, device, h.dtype) for blk in self.blocks]
+                        for _ in range(R_eff)
+                    ]
+                h_anchor = h
+                X = h_anchor.unsqueeze(-2).repeat(1, self.cfg.mhc_streams, 1) if self.use_mhc else None
+                h_loop_out = h_anchor
+                h_r0_norm: Optional[torch.Tensor] = None
 
-        h = self.final_norm(h)
+                # For B == 1 streaming early-exit, easy bytes can literally skip Loop 1+!
+                skip_deep_b1 = False
+                if ee_thr is not None and R_eff > 1 and B == 1 and step_idx > 0 and e_feat is not None:
+                    diff_val = float((0.5 * e_feat[0, 0] + 0.5 * e_feat[0, 1]).item())
+                    if diff_val <= ee_thr:
+                        skip_deep_b1 = True
+
+                loops_to_run = 1 if skip_deep_b1 else R_eff
+                for r in range(loops_to_run):
+                    blk_states = state["loop_block_states"][r] if R_eff > 1 else state["block_states"]
+                    le = (
+                        self.loop_embs[min(r, self.loop_embs.size(0) - 1)]
+                        if self.loop_embs is not None
+                        else None
+                    )
+                    if r == 0:
+                        if self.use_mhc:
+                            if le is not None:
+                                X = X + le.to(X.dtype)
+                        else:
+                            if le is not None:
+                                h = h + le.to(h.dtype)
+                    else:
+                        if self.use_mhc:
+                            X = self.feedback_bridge.forward_streams(h_anchor, X, h_loop_out, e_feat=e_feat)
+                            if le is not None:
+                                X = X + le.to(X.dtype)
+                        else:
+                            h = self.feedback_bridge.forward_single(h_anchor, h_loop_out, e_feat=e_feat)
+                            if le is not None:
+                                h = h + le.to(h.dtype)
+
+                    for i, blk in enumerate(self.blocks):
+                        if self.use_mhc:
+                            h_in, gates = self.mhc_layers[i].read_in(X, e_feat=e_feat)
+                            h_out, blk_states[i] = blk.step(h_in, blk_states[i], e_feat_t=film_e)
+                            X = self.mhc_layers[i].write_out(X, h_out - h_in, gates)
+                        else:
+                            h, blk_states[i] = blk.step(h, blk_states[i], e_feat_t=film_e)
+
+                    h_loop_out = self._readout_mhc(X) if self.use_mhc else h
+                    if r == 0 and ee_thr is not None and R_eff > 1:
+                        h_r0_norm = self._loop_readout_norm(h_loop_out, 0)
+
+                if skip_deep_b1:
+                    h = h_r0_norm
+                else:
+                    h = self._loop_readout_norm(h_loop_out, R_eff - 1)
+                    if ee_thr is not None and R_eff > 1 and B > 1 and h_r0_norm is not None and e_feat is not None:
+                        difficulty = 0.5 * e_feat[:, 0] + 0.5 * e_feat[:, 1]
+                        need_deep = difficulty > ee_thr
+                        if step_idx == 0:
+                            need_deep = torch.ones_like(need_deep)
+                        h = torch.where(need_deep.unsqueeze(-1), h, h_r0_norm)
+
+        state["last_h_final"] = h
         neural_logits = self.lm_head(h)
         surp_ref: Optional[torch.Tensor] = None
         if (
@@ -1802,3 +2191,230 @@ class EPBitNetModel(nn.Module):
 
         state["step_idx"] = step_idx + 1
         return logits, state
+
+    @torch.no_grad()
+    def forward_verify_chunk(
+        self,
+        x_chunk: torch.Tensor,  # (B, Kc) int64
+        state: dict,
+        prior=None,
+        num_loops: Optional[int] = None,
+    ) -> Tuple[torch.Tensor, dict]:
+        """V6 Lossless Speculative Decoding Chunk Verification (1 batched weight pass for Kc draft bytes!).
+
+        Mathematically identical to Kc sequential calls of forward_step(), while amortizing
+        BitLinear / BF16 neural weight bandwidth by Kc x! Uses O(1) undo-logging for
+        OnlineEpisodicPrior (zero massive 64KB buffer copies).
+        Call `commit_verify_chunk(state, verify_ctx, keep_len)` after inspecting `logits_chunk`.
+        """
+        assert not self.is_hierarchical and not self.cfg.use_entropy_mod
+        B, Kc = x_chunk.shape
+        device = x_chunk.device
+        R_eff = int(num_loops) if num_loops is not None else int(state.get("num_loops", self.reasoning_loops))
+
+        # 1. Advance lightweight priors across Kc steps, recording tiny rollback snapshots/undo logs
+        prior_snaps = []
+        epi_undos = []
+        lp_stat_list = []
+        lp_epi_list = []
+        surp_stat_list = []
+        surp_epi_list = []
+        ef_list = []
+
+        p_st = state["prior_state"]
+        for j in range(Kc):
+            xj = x_chunk[:, j]
+            e_stat = e_epi = None
+            if self.has_static_signal:
+                assert prior is not None
+                lp_s, _, ss, e_stat = prior.step(xj, p_st)
+                lp_stat_list.append(lp_s)
+                surp_stat_list.append(ss)
+                prior_snaps.append({
+                    "hist": p_st["hist"].clone(),
+                    "len": int(p_st["len"]),
+                    "prev_row": p_st["prev_row"].clone(),
+                    "prev_s_norm": p_st["prev_s_norm"].clone(),
+                })
+            if self.episodic_prior is not None:
+                lp_e, _, se, e_epi, undo = self.episodic_prior.step_with_undo(xj, state["episodic_state"])
+                lp_epi_list.append(lp_e)
+                surp_epi_list.append(se)
+                epi_undos.append(undo)
+
+            if e_stat is not None and e_epi is not None:
+                ng = e_stat[:, 0] - e_epi[:, 0]
+                ef_list.append(torch.cat([e_stat, e_epi[:, :2], ng.unsqueeze(-1)], dim=-1))
+            elif e_stat is not None:
+                ef_list.append(e_stat)
+            elif e_epi is not None:
+                ef_list.append(e_epi)
+
+        log_p_next_c = torch.stack(lp_stat_list, dim=1) if lp_stat_list else None
+        log_p_epi_c = torch.stack(lp_epi_list, dim=1) if lp_epi_list else None
+        surp_stat_c = torch.stack(surp_stat_list, dim=1) if surp_stat_list else None
+        surp_epi_c = torch.stack(surp_epi_list, dim=1) if surp_epi_list else None
+        e_feat_c = torch.stack(ef_list, dim=1) if ef_list else None
+        film_e_c = e_feat_c if self.cfg.use_entropy_film else None
+
+        # 2. ONE batched neural forward pass across all Kc bytes (amortizes all weight reads!)
+        h = self.byte_emb(x_chunk)
+        if self.ent_in_proj is not None and e_feat_c is not None:
+            h = h + self.ent_in_proj(e_feat_c.to(h.dtype))
+
+        if R_eff > 1 and "loop_block_states" not in state:
+            state["loop_block_states"] = [
+                [blk.init_state(B, device, h.dtype) for blk in self.blocks]
+                for _ in range(R_eff)
+            ]
+
+        all_loop_step_states = []  # [r][layer_idx][j] -> block state dict after byte j
+        h_anchor = h
+        X = h_anchor.unsqueeze(-2).repeat(1, 1, self.cfg.mhc_streams, 1) if self.use_mhc else None
+        h_loop_out = h_anchor
+
+        for r in range(R_eff):
+            blk_states = state["loop_block_states"][r] if R_eff > 1 else state["block_states"]
+            le = (
+                self.loop_embs[min(r, self.loop_embs.size(0) - 1)]
+                if self.loop_embs is not None
+                else None
+            )
+            if r == 0:
+                if self.use_mhc:
+                    if le is not None:
+                        X = X + le.to(X.dtype)
+                else:
+                    if le is not None:
+                        h = h + le.to(h.dtype)
+            else:
+                if self.use_mhc:
+                    X = self.feedback_bridge.forward_streams(h_anchor, X, h_loop_out, e_feat=e_feat_c)
+                    if le is not None:
+                        X = X + le.to(X.dtype)
+                else:
+                    h = self.feedback_bridge.forward_single(h_anchor, h_loop_out, e_feat=e_feat_c)
+                    if le is not None:
+                        h = h + le.to(h.dtype)
+
+            layer_step_states = []
+            for i, blk in enumerate(self.blocks):
+                if self.use_mhc:
+                    h_in, gates = self.mhc_layers[i].read_in(X, e_feat=e_feat_c)
+                    h_out, b_steps = blk.verify_chunk(h_in, blk_states[i], e_feat_chunk=film_e_c)
+                    X = self.mhc_layers[i].write_out(X, h_out - h_in, gates)
+                else:
+                    h, b_steps = blk.verify_chunk(h, blk_states[i], e_feat_chunk=film_e_c)
+                layer_step_states.append(b_steps)
+
+            all_loop_step_states.append(layer_step_states)
+            h_loop_out = self._readout_mhc(X) if self.use_mhc else h
+
+        h_final = self._loop_readout_norm(h_loop_out, R_eff - 1)  # (B, Kc, D)
+        neural_logits = self.lm_head(h_final)                      # (B, Kc, 256)
+
+        # 3. Causal OOD Gate & Prior Fusion across Kc steps (exact match to forward_step)
+        ood_ema_snaps = []
+        prev_nlp_snaps = []
+        ema_d = state["ood_ema_d"]
+        prev_nlp = state["prev_neural_lp"]
+
+        use_ood = (
+            self.cfg.use_ood_adaptive_gate
+            and surp_epi_c is not None
+            and self.episodic_gate is not None
+        )
+        if use_ood:
+            src = self.cfg.ood_gate_source
+            use_static_ref = (src == "static") or (src == "auto" and surp_stat_c is not None)
+            use_neural_ref = (src == "neural") or (src == "auto" and surp_stat_c is None)
+            tau_list = []
+            rho = self.cfg.ood_ema_rho
+            for j in range(Kc):
+                if use_static_ref:
+                    s_ref_j = surp_stat_c[:, j]
+                elif use_neural_ref:
+                    cur_nlp = prev_nlp.gather(1, x_chunk[:, j].long().unsqueeze(-1)).squeeze(-1)
+                    s_ref_j = (-cur_nlp / LN2).clamp(min=0.0, max=20.0)
+                    prev_nlp = F.log_softmax(neural_logits[:, j, :].float(), dim=-1)
+                else:
+                    s_ref_j = None
+                prev_nlp_snaps.append(prev_nlp)
+                if s_ref_j is not None:
+                    ema_d = rho * ema_d + (1.0 - rho) * (s_ref_j - surp_epi_c[:, j])
+                    tau_j = torch.sigmoid(self.cfg.ood_gate_slope * (ema_d - self.cfg.ood_gate_threshold)).unsqueeze(-1)
+                    tau_list.append(tau_j)
+                ood_ema_snaps.append(ema_d)
+
+            if tau_list:
+                tau_c = torch.stack(tau_list, dim=1).to(neural_logits.dtype)  # (B, Kc, 1)
+                base_neural_lp = F.log_softmax(neural_logits.float(), dim=-1).to(neural_logits.dtype)
+                logits_c = (1.0 - self.cfg.ood_neural_damp * tau_c) * base_neural_lp
+                if self.prior_gate is not None and log_p_next_c is not None and e_feat_c is not None:
+                    gate_in = torch.cat([h_final, e_feat_c.to(h_final.dtype)], dim=-1)
+                    lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in)) * (1.0 - tau_c)
+                    logits_c = logits_c + lam * log_p_next_c.to(logits_c.dtype)
+                if self.episodic_gate is not None and log_p_epi_c is not None and e_feat_c is not None:
+                    gate_in_epi = torch.cat([h_final, e_feat_c.to(h_final.dtype)], dim=-1)
+                    lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
+                    lam_epi_ood = lam_epi + tau_c * (1.0 - lam_epi).clamp(min=0.0)
+                    logits_c = logits_c + lam_epi_ood * log_p_epi_c.to(logits_c.dtype)
+            else:
+                logits_c = neural_logits
+        else:
+            logits_c = neural_logits
+            if self.prior_gate is not None and log_p_next_c is not None and e_feat_c is not None:
+                gate_in = torch.cat([h_final, e_feat_c.to(h_final.dtype)], dim=-1)
+                lam = 1.5 * torch.sigmoid(self.prior_gate(gate_in))
+                logits_c = logits_c + lam * log_p_next_c.to(logits_c.dtype)
+            if self.episodic_gate is not None and log_p_epi_c is not None and e_feat_c is not None:
+                gate_in_epi = torch.cat([h_final, e_feat_c.to(h_final.dtype)], dim=-1)
+                lam_epi = 1.5 * torch.sigmoid(self.episodic_gate(gate_in_epi))
+                logits_c = logits_c + lam_epi * log_p_epi_c.to(logits_c.dtype)
+
+        verify_ctx = {
+            "Kc": Kc,
+            "R_eff": R_eff,
+            "prior_snaps": prior_snaps,
+            "epi_undos": epi_undos,
+            "all_loop_step_states": all_loop_step_states,
+            "ood_ema_snaps": ood_ema_snaps,
+            "prev_nlp_snaps": prev_nlp_snaps,
+            "h_final": h_final,
+        }
+        return logits_c, verify_ctx
+
+    @torch.no_grad()
+    def commit_verify_chunk(
+        self,
+        state: dict,
+        verify_ctx: dict,
+        keep_len: int,
+    ) -> dict:
+        """Commit the first `keep_len` (1 <= keep_len <= Kc) verified bytes & roll back rejected draft steps."""
+        Kc = int(verify_ctx["Kc"])
+        R_eff = int(verify_ctx["R_eff"])
+        assert 1 <= keep_len <= Kc
+        j = keep_len - 1
+
+        if verify_ctx["prior_snaps"]:
+            state["prior_state"] = verify_ctx["prior_snaps"][j]
+        if verify_ctx["epi_undos"] and keep_len < Kc:
+            self.episodic_prior.rollback_steps(state["episodic_state"], verify_ctx["epi_undos"][keep_len:])
+        if verify_ctx["ood_ema_snaps"]:
+            state["ood_ema_d"] = verify_ctx["ood_ema_snaps"][j]
+        if verify_ctx["prev_nlp_snaps"]:
+            state["prev_neural_lp"] = verify_ctx["prev_nlp_snaps"][j]
+
+        all_st = verify_ctx["all_loop_step_states"]
+        if R_eff == 1:
+            for i in range(len(self.blocks)):
+                state["block_states"][i] = all_st[0][i][j]
+        else:
+            for r in range(R_eff):
+                for i in range(len(self.blocks)):
+                    state["loop_block_states"][r][i] = all_st[r][i][j]
+
+        state["last_h_final"] = verify_ctx["h_final"][:, j, :]
+        state["step_idx"] = int(state["step_idx"]) + keep_len
+        return state

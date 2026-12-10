@@ -87,6 +87,8 @@ def evaluate_bpb(
     device: torch.device,
     max_batches: Optional[int] = None,
     amp_dtype: Optional[torch.dtype] = torch.bfloat16,
+    num_loops: Optional[int] = None,
+    early_exit_thr: Optional[float] = None,
 ) -> Dict[str, float]:
     """Evaluate Bits Per Byte (BPB) and inference throughput deterministically."""
     model.eval()
@@ -98,6 +100,7 @@ def evaluate_bpb(
     ood_tau_means = []
     active_ratios = []
     padded_ratios = []
+    early_exit_rates = []
 
     amp_ctx = make_amp_ctx(device, amp_dtype)
     batch_cap = None if (max_batches is None or max_batches <= 0) else max_batches
@@ -108,7 +111,10 @@ def evaluate_bpb(
 
     for x, y in iter_eval_batches(data, batch_size, seq_len, device, max_batches=batch_cap):
         with amp_ctx:
-            logits, stats = model(x, prior=prior)
+            if num_loops is not None or early_exit_thr is not None:
+                logits, stats = model(x, prior=prior, num_loops=num_loops, early_exit_thr=early_exit_thr)
+            else:
+                logits, stats = model(x, prior=prior)
             loss = F.cross_entropy(logits.reshape(-1, 256).float(), y.reshape(-1), reduction="sum")
         total_nll += float(loss.item())
         total_bytes += int(y.numel())
@@ -118,6 +124,7 @@ def evaluate_bpb(
         ood_tau_means.append(stats.get("ood_tau_mean", 0.0))
         active_ratios.append(stats.get("active_compute_ratio", 1.0))
         padded_ratios.append(stats.get("padded_compute_ratio", stats.get("active_compute_ratio", 1.0)))
+        early_exit_rates.append(stats.get("early_exit_rate", 0.0))
 
     if device.type == "cuda":
         torch.cuda.synchronize()
@@ -134,6 +141,7 @@ def evaluate_bpb(
         "ood_tau_mean": float(np.mean(ood_tau_means)) if ood_tau_means else 0.0,
         "active_compute_ratio": float(np.mean(active_ratios)) if active_ratios else 1.0,
         "padded_compute_ratio": float(np.mean(padded_ratios)) if padded_ratios else 1.0,
+        "early_exit_rate": float(np.mean(early_exit_rates)) if early_exit_rates else 0.0,
     }
 
 
@@ -233,8 +241,15 @@ def train_and_evaluate(
     raw_model = EPBitNetModel(model_cfg).to(device)
     size_info = model_size_report(raw_model)
     prior_mb = float(prior_full.deployed_size_mb()) if (raw_model.needs_prior() and prior_full is not None and hasattr(prior_full, "deployed_size_mb")) else 0.0
+    mtp_mb = (
+        sum(p.numel() * 2 for p in raw_model.mtp.parameters()) / (1024.0 * 1024.0)
+        if getattr(raw_model, "mtp", None) is not None
+        else 0.0
+    )
     size_info["prior_deployed_mb"] = round(prior_mb, 3)
+    size_info["mtp_heads_mb"] = round(mtp_mb, 3)
     size_info["total_deployed_mb"] = round(size_info["packed_size_mb"] + prior_mb, 3)
+    size_info["compression_deployed_mb"] = round(size_info["packed_size_mb"] - mtp_mb + prior_mb, 3)
 
     if train_cfg.use_triton and device.type == "cuda":
         try:
@@ -370,7 +385,10 @@ def train_and_evaluate(
                 step_prior = prior_for_b
 
             with amp_ctx:
-                logits, _ = model(x, prior=step_prior if raw_model.needs_prior() else None)
+                if getattr(raw_model, "mtp", None) is not None:
+                    logits, _ = model(x, prior=step_prior if raw_model.needs_prior() else None, targets=y)
+                else:
+                    logits, _ = model(x, prior=step_prior if raw_model.needs_prior() else None)
                 loss = F.cross_entropy(logits.reshape(-1, 256).float(), y.reshape(-1))
                 total_loss = loss
                 if (
@@ -380,8 +398,26 @@ def train_and_evaluate(
                     aux_loss = F.cross_entropy(
                         raw_model._last_neural_logits.reshape(-1, 256).float(), y.reshape(-1)
                     )
-                    total_loss = loss + model_cfg.aux_neural_loss_weight * aux_loss
+                    total_loss = total_loss + model_cfg.aux_neural_loss_weight * aux_loss
                     raw_model._last_neural_logits = None
+                # V6 Module B: Deep supervision on intermediate reasoning loops (r < R-1)
+                loop_lgs = getattr(raw_model, "_last_loop_logits", None)
+                if model_cfg.loop_aux_loss_weight > 0.0 and loop_lgs:
+                    loop_loss = sum(
+                        F.cross_entropy(lg.reshape(-1, 256).float(), y.reshape(-1))
+                        for lg in loop_lgs
+                    ) / float(len(loop_lgs))
+                    total_loss = total_loss + model_cfg.loop_aux_loss_weight * loop_loss
+                    raw_model._last_loop_logits = []
+                # V6 Module C: Strictly-causal Sequential Byte-MTP auxiliary loss
+                mtp_lgs = getattr(raw_model, "_last_mtp_logits", None)
+                if model_cfg.mtp_loss_weight > 0.0 and mtp_lgs:
+                    mtp_loss = sum(
+                        F.cross_entropy(lg.reshape(-1, 256).float(), y[:, k + 1 :].reshape(-1))
+                        for k, lg in enumerate(mtp_lgs)
+                    ) / float(len(mtp_lgs))
+                    total_loss = total_loss + model_cfg.mtp_loss_weight * mtp_loss
+                    raw_model._last_mtp_logits = []
                 scaled_loss = total_loss / train_cfg.grad_accum
 
             if use_scaler:

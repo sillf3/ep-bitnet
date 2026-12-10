@@ -1,15 +1,39 @@
-# EP-BitNet v5.1-Scaling — Iso-Token Scaling Law, Dual-Scale 64 KB Hippocampus & Full-Stack `epzip` × `Triton G2` (`v5.1-scaling` Branch)
+# EP-BitNet v6-Reasoner — Surprise-mHC, Shared-Weight Recurrent Reasoning, MTP-4 Speculative Byte Generation & Tier-2 `3L` Hippocampus (`v6-reasoner` Branch)
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](https://pytorch.org/)
-[![C++20 AVX-512 EPZ2](https://img.shields.io/badge/Native%20CPU-EPZ2%2010.14x%20vs%20FP32%20%7C%20348.5%20GOPS-00599C.svg)](epzip_cpp/README.md)
-[![GPU Triton G2](https://img.shields.io/badge/GPU%20Triton%20G2-18.5x%20Delta%20%7C%206.2x%20W2A8%20%7C%20105.6%20KB%2Fs-76B900.svg)](gpu_triton/README.md)
-[![Causality Tested](https://img.shields.io/badge/Causality%20%26%20O(1)%20Step-All%20V1--V5.1%20(0.0%20Leak)-brightgreen.svg)](tests/test_v51.py)
+[![V6 Reasoner](https://img.shields.io/badge/V6%2012M%20BF16-1.3526%20(L2048:%201.3203)-2563EB.svg)](results/V6_REASONER_MASTER_REPORT.md)
+[![V6 ZeroStatic](https://img.shields.io/badge/3.35%20MB%20ZeroStatic-1.4087%20(Python%20OOD:%201.99)-16A34A.svg)](results/V6_REASONER_MASTER_REPORT.md)
+[![MTP-4 Spec Decode](https://img.shields.io/badge/MTP--4%20Lossless%20Gen-2.25x%20GPU%20%7C%201.96x%20CPU-7C3AED.svg)](results/V6_REASONER_MASTER_REPORT.md)
+[![Causality Tested](https://img.shields.io/badge/Causality%20%26%20O(1)%20Step-All%20V1--V6%20(0.0%20Leak)-brightgreen.svg)](tests/test_v6.py)
 
-> **Branch Note:** This is the **`v5.1-scaling`** research branch (**1.09-Epoch Iso-Token Scaling `5.5M → 12M → 28.5M` + Exact `h_epi` Fix + `<3 MB` ZeroStatic Neural-OOD + Dual-Scale 64 KB Long-Range Hippocampus + 5-Domain Authentic Public OOD & `7-Zip PPMd` / `zstd` SHA-256 Audit**). Published V4 remains untouched on `main` and V5 remains preserved on `v5-hippocampus`.
+> **Branch Note:** This is the **`v6-reasoner`** research branch (**Surprise-Modulated Manifold-Constrained Hyper-Connections (`mHC`) + Manifold-Preserving Shared-Weight Recurrent Reasoning Loops (`R=2`, 0 extra BitLinear weights) + Lossless Sequential Byte `MTP-4` Speculative Generation + C++20 AVX-512 Tier-2 `3L` UTF-8 Chinese Hippocampus**). Published V4 remains untouched on `main`, V5 on `v5-hippocampus`, and V5.1 on `v5.1-scaling`.
 >
+> 🧠 **V6-Reasoner Master Report**: [`results/V6_REASONER_MASTER_REPORT.md`](results/V6_REASONER_MASTER_REPORT.md)  
 > 🌟 **V5.1 Scaling & Dual-Scale Master Report**: [`results/V51_SCALING_MASTER_REPORT.md`](results/V51_SCALING_MASTER_REPORT.md)  
 > 📋 **V5 Hippocampus Master Report**: [`results/V5_MASTER_REPORT.md`](results/V5_MASTER_REPORT.md)  
-> ⚡ **Native C++20 CPU Engine (`epzip` EPZ2)**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | 🔥 **GPU Triton G2 (`gpu_triton`)**: [`gpu_triton/README.md`](gpu_triton/README.md)
+> ⚡ **Native C++20 CPU Engine (`epzip` EPZ2 + `3L`)**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | 🔥 **GPU Triton G2 (`gpu_triton`)**: [`gpu_triton/README.md`](gpu_triton/README.md)
+
+## 🧠 V6-Reasoner Headline Breakthroughs
+
+1. **Super-Additive `mHC × Loop R=2` Synergy on Hard Byte-Level Reasoning (`Track 1`, 3.6M Pure Neural, Zero Priors):**
+   - On **Symbolic Register Program Execution (`state_prog`)**, `V5.1 Base (R=1)` reaches `18.2%` ID / `1.9%` OOD exact match, `+mHC (R=1)` `16.5%`, `+Loop (R=2)` `60.4%`, and **`V6 Reasoner (mHC + Loop R=2)` surges to `85.8%` ID exact (`4.7×`) / `11.1%` OOD exact (`5.8×`)**, climbing monotonically on zero-shot test-time extrapolation **`R=3: 86.3%` ID / `11.6%` OOD** — with **zero extra BitLinear weights**!
+   - On **Zero-Shortcut MSB-First 5-Digit Carry Arithmetic**, `mHC` (`K=4` doubly-stochastic Birkhoff streams, `+0.02M` params) vaults uniform exact match from **`1.9% → 99.1%` (`100.0%` adversarial)**, while `Loop R=2` rescues 6-digit OOD generalization (`0.1% → 42.2%–43.8%` exact).
+2. **Full-Epoch Iso-Token `enwik8` Breakthrough (`Track 2`, 98.3M B = 1.09 Epochs, Full 5 MB Test) & Adaptive Early-Exit:**
+   - **Controlled `small6` (5.5M)**: `V5.1 BF16 (1.4310)` → `+mHC (1.4235, -0.0075)` → **`+mHC+LoopR2 (1.4176, -0.0134)`**; 1.58-bit `V5.1 (1.5156)` → **`V6 BitNet (1.5023, -0.0133)`** (identical gain, zero quantization tax!).
+   - **`base` (12M) Flagships**: **`V6_Full_BF16`** hits **`1.3526`** (`-0.0195 BPB` vs V5.1 `1.3721`, **`1.3203`** @ `L=2048`), **`V6_Full_BitNet`** (`4.79 MB` stripped) hits **`1.4136`** (`-0.0219 BPB`, **`1.3799`** @ `L=2048`), and **table-free `3.35 MB` `V6_ZeroStatic_BitNet`** hits **`1.4087`** (`-0.0256 BPB` vs V5.1, beating `22.58 MB` BF16 `12M Gated DeltaNet` `1.4312` at **`6.7×` smaller size**) and **`1.3738`** @ `L=2048` (**beating `53.68 MB` `28.5M Gated DeltaNet` `1.3763` at `16.0×` smaller size!**).
+   - **Test-Time Surprise-Gated Early-Exit**: `EE(0.0)` delivers **`1.3595` (BF16) / `1.4209` (BitNet) @ `73.7%` FLOPs** (67%–72% of Loop 2's gain at half the compute!).
+3. **5-Domain Public Standard OOD (`L=2048`) & Real Lossless `MTP-4` Speculative Generation (`2.25×` GPU / `1.96×` CPU):**
+   - `3.35 MB` table-free **`base_V6_ZeroStatic_BitNet`** breaks **sub-2.0 BPB on CPython Stdlib (`1.9908`**, beating `25.8 MB` BF16 `base_V6_Full_BF16` `2.0286`!), sets our **#1 overall Chinese neural BPB (`4.1481`)**, and slashes JSON OOD by `-0.345 BPB` (`2.5644 → 2.2197`).
+   - Exact-integer factored `BitLinear` eval (`1.14e-07` parity) + `forward_verify_chunk()` + $O(1)$ episodic undo-log delivers **`100%` bit-identical (`5/5` GPU+CPU)** greedy generation on `base_V6_Full_BitNet` with **`2.18×–2.25×` GPU** (`81.5%–84.7%` acceptance, `3.46–3.56 B/step`) and **`1.96×` CPU Ryzen Zen 5** real wall-clock speedup on Wikipedia & Python!
+4. **Native C++20 AVX-512 Tier-2 `3L` UTF-8 Chinese Rescue (`60/60` SHA-256 Bit-Exact Archives):**
+   - Adding disjoint long-range Order-3 (`dt ∈ (2048, 65536]`, `1 UTF-8 Chinese char = 3 bytes`) to `epzip.exe` slashes 256 KB **`chinese_utf8_lit`** by **`-0.279` (12M) / `-0.284` (29M) / `-0.231 BPB` (`ZeroStatic` `3.765 → 3.535`, beating `gzip -9` `3.675`!)**, while also improving `PG-19` (`-0.045`, sub-2.0 at `1.986`), `JSON` (`-0.020`, `0.921`), and `Python` (`-0.010`, `1.626`).
+
+![EP-BitNet v6 Hard Reasoning Benchmarks](results/v6_reasoner/figures/fig1_v6_hard_reasoning.png)
+![EP-BitNet v6 enwik8 Ablations and Adaptive Depth](results/v6_reasoner/figures/fig2_v6_enwik8_ablation_and_depth.png)
+![EP-BitNet v6 MTP-4 Speculative Decoding and Public OOD](results/v6_reasoner/figures/fig3_v6_mtp4_speculative_and_ood.png)
+![EP-BitNet v6 Tier-2 3L Chinese AC Compression](results/v6_reasoner/figures/fig4_v6_tier2_3l_chinese_ac.png)
+
+---
 
 ## 🌟 V5.1-Scaling Headline Breakthroughs (Full-Epoch `5.5M → 12M → 28.5M` + Dual-Scale 64 KB)
 

@@ -1,0 +1,83 @@
+{
+  "task": "multihop",
+  "model": "V6_Pure_Base_R1_BF16",
+  "scale": "small",
+  "size": {
+    "total_params": 3620384.0,
+    "total_params_m": 3.620384,
+    "bit_params_m": 0.0,
+    "fp16_params_m": 3.620384,
+    "quant_ratio": 0.0,
+    "bf16_size_mb": 6.90533447265625,
+    "packed_size_mb": 6.90533447265625
+  },
+  "steps": 2200,
+  "train_time_s": 77.46,
+  "eval": {
+    "ID_1hop_L160": {
+      "R1": {
+        "exact_acc": 1.0,
+        "byte_acc": 1.0,
+        "n_samples": 576
+      }
+    },
+    "ID_2hop_L160": {
+      "R1": {
+        "exact_acc": 0.0156,
+        "byte_acc": 0.2378,
+        "n_samples": 576
+      }
+    },
+    "ID_3hop_L160": {
+      "R1": {
+        "exact_acc": 0.1424,
+        "byte_acc": 0.5914,
+        "n_samples": 576
+      }
+    },
+    "OOD_3hop_L256": {
+      "R1": {
+        "exact_acc": 0.0295,
+        "byte_acc": 0.4423,
+        "n_samples": 576
+      }
+    }
+  },
+  "curve": [
+    {
+      "step": 440,
+      "loss": 1.4589,
+      "snap_exact_acc": 0.0,
+      "snap_byte_acc": 0.1667,
+      "t_s": 16.3
+    },
+    {
+      "step": 880,
+      "loss": 1.2096,
+      "snap_exact_acc": 0.0,
+      "snap_byte_acc": 0.1632,
+      "t_s": 31.4
+    },
+    {
+      "step": 1320,
+      "loss": 1.0443,
+      "snap_exact_acc": 0.0104,
+      "snap_byte_acc": 0.1806,
+      "t_s": 46.6
+    },
+    {
+      "step": 1760,
+      "loss": 0.9226,
+      "snap_exact_acc": 0.0104,
+      "snap_byte_acc": 0.191,
+      "t_s": 61.6
+    },
+    {
+      "step": 2200,
+      "loss": 0.89,
+      "snap_exact_acc": 0.0104,
+      "snap_byte_acc": 0.2344,
+      "t_s": 76.8
+    }
+  ]
+}

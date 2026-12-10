@@ -59,7 +59,8 @@ class OnlineEpisodicPrior(nn.Module):
         4: 0.25,
         6: 0.15,
     }
-    # Direction 2A: Tier-2 Long-Range Hippocampus backoff alphas (disjoint Order-6L + exact Order-8 & Order-12)
+    # Direction 2A / V6: Tier-2 Long-Range Hippocampus backoff alphas (disjoint 3L/6L + exact 8L & 12L)
+    ALPHA_3L = 0.50
     ALPHA_6L = 0.25
     ALPHA_8L = 0.12
     ALPHA_12L = 0.06
@@ -71,6 +72,7 @@ class OnlineEpisodicPrior(nn.Module):
         fix_entropy: bool = False,
         long_window: int = 0,
         long_decay: float = 0.99998,
+        long_order3: bool = False,
     ):
         super().__init__()
         assert window >= 16, "Episodic window must be >= 16"
@@ -82,6 +84,7 @@ class OnlineEpisodicPrior(nn.Module):
         self.fix_entropy = bool(fix_entropy)
         self.long_window = int(long_window)
         self.long_decay = float(long_decay)
+        self.long_order3 = bool(long_order3)
         self._cached_T: int = 0
         self._cached_device: Optional[torch.device] = None
         self._cached_decay_mat: Optional[torch.Tensor] = None
@@ -133,10 +136,12 @@ class OnlineEpisodicPrior(nn.Module):
                 torch.pow(torch.tensor(self.long_decay, device=device, dtype=torch.float32), dt_long),
                 torch.zeros((T, T), device=device, dtype=torch.float32),
             )
+            v3 = idx >= 2
             v6 = idx >= 5
             v8 = idx >= 7
             v12 = idx >= 11
             self._cached_long_masks = {
+                "3L": in_long_ext & v3.unsqueeze(1) & v3.unsqueeze(0),
                 "6L": in_long_ext & v6.unsqueeze(1) & v6.unsqueeze(0),
                 "8L": in_long & v8.unsqueeze(1) & v8.unsqueeze(0),
                 "12L": in_long & v12.unsqueeze(1) & v12.unsqueeze(0),
@@ -211,11 +216,20 @@ class OnlineEpisodicPrior(nn.Module):
             ak = self.ALPHAS[k]
             probs = (c_k + ak * probs) / (n_k + ak)
 
-        # Direction 2A: Tier-2 Hierarchical Long-Range Hippocampus (6L disjoint + exact 8L + exact 12L)
+        # Direction 2A / V6: Tier-2 Hierarchical Long-Range Hippocampus (optional 3L + 6L disjoint + exact 8L + exact 12L)
         if self.long_window > 0:
             long_decay_mat = self._cached_long_decay_mat
             long_masks = self._cached_long_masks
             assert long_decay_mat is not None
+
+            # V6 Bonus: Long-Range Order-3 strictly beyond Tier-1 short window (dt in (W, W_long], captures 1 UTF-8 Chinese char!)
+            if self.long_order3 and T > self.window + 1:
+                k3 = keys[3]
+                eq3l = (k3.unsqueeze(2) == k3.unsqueeze(1)) & long_masks["3L"].unsqueeze(0)
+                w3l = eq3l.float() * long_decay_mat.unsqueeze(0)
+                n3l = w3l.sum(dim=-1, keepdim=True)
+                c3l = torch.bmm(w3l, y_oh)
+                probs = (c3l + self.ALPHA_3L * probs) / (n3l + self.ALPHA_3L)
 
             # Tier-2A: Long-Range Order-6 strictly beyond Tier-1 short window (dt in (W, W_long])
             if T > self.window + 1:
@@ -295,13 +309,14 @@ class OnlineEpisodicPrior(nn.Module):
             "ring_keys": {k: torch.zeros((batch_size, W), dtype=torch.int64, device=device) for k in self.ORDERS},
         }
         if self.long_window > 0:
-            # Exact O(1)-memory rolling hash maps per batch item for Tier-2 (6L, 8L, 12L)
+            # Exact O(1)-memory rolling hash maps per batch item for Tier-2 (3L, 6L, 8L, 12L)
             wl = self.long_window
             st["long_ring"] = [[None] * wl for _ in range(batch_size)]
+            st["long_idx3"] = [{} for _ in range(batch_size)]
             st["long_idx6"] = [{} for _ in range(batch_size)]
             st["long_idx8"] = [{} for _ in range(batch_size)]
             st["long_idx12"] = [{} for _ in range(batch_size)]
-            st["prev_long_keys"] = [(0, (0, 0), (0, 0, 0)) for _ in range(batch_size)]
+            st["prev_long_keys"] = [(0, 0, (0, 0), (0, 0, 0)) for _ in range(batch_size)]
         return st
 
     @torch.no_grad()
@@ -337,23 +352,28 @@ class OnlineEpisodicPrior(nn.Module):
                     ring = state["long_ring"][bi]
                     old = ring[lslot]
                     if old is not None:
-                        old_ts, _, ok6, ok8, ok12 = old
+                        old_ts, _, ok3, ok6, ok8, ok12 = old
                         # Lazy clean oldest entry from front of matching list
-                        for dmap, okey in (
+                        ev_pairs = [
                             (state["long_idx6"][bi], ok6),
                             (state["long_idx8"][bi], ok8),
                             (state["long_idx12"][bi], ok12),
-                        ):
+                        ]
+                        if self.long_order3:
+                            ev_pairs.append((state["long_idx3"][bi], ok3))
+                        for dmap, okey in ev_pairs:
                             lst = dmap.get(okey)
                             if lst is not None:
                                 if lst and lst[0][0] == old_ts:
                                     lst.pop(0)
                                     if not lst:
                                         del dmap[okey]
-                    pk6, pk8, pk12 = state["prev_long_keys"][bi]
+                    pk3, pk6, pk8, pk12 = state["prev_long_keys"][bi]
                     nb = int(x_list[bi])
                     ts_prev = t - 1
-                    ring[lslot] = (ts_prev, nb, pk6, pk8, pk12)
+                    ring[lslot] = (ts_prev, nb, pk3, pk6, pk8, pk12)
+                    if self.long_order3 and ts_prev >= 2:
+                        state["long_idx3"][bi].setdefault(pk3, []).append((ts_prev, nb))
                     if ts_prev >= 5:
                         state["long_idx6"][bi].setdefault(pk6, []).append((ts_prev, nb))
                     if ts_prev >= 7:
@@ -401,11 +421,12 @@ class OnlineEpisodicPrior(nn.Module):
                 ak = self.ALPHAS[k]
                 probs = (c_k + ak * probs) / (n_k + ak)
 
-        # 5. Tier-2 Hierarchical Long-Range Hippocampus (6L disjoint + exact 8L + exact 12L)
+        # 5. Tier-2 Hierarchical Long-Range Hippocampus (optional 3L + 6L disjoint + exact 8L + exact 12L)
         if self.long_window > 0:
             wl = self.long_window
             ld = self.long_decay
             h_list = hist.tolist()
+            k3_list = k3.tolist()
             k6_list = k6.tolist()
             new_prev_long = []
             probs_cpu = None
@@ -414,19 +435,38 @@ class OnlineEpisodicPrior(nn.Module):
                 ck4 = (hb[8] << 24) | (hb[9] << 16) | (hb[10] << 8) | hb[11]
                 ck4_m4 = (hb[4] << 24) | (hb[5] << 16) | (hb[6] << 8) | hb[7]
                 ck4_m8 = (hb[0] << 24) | (hb[1] << 16) | (hb[2] << 8) | hb[3]
+                ck3 = int(k3_list[bi])
                 ck6 = int(k6_list[bi])
                 ck8 = (ck4_m4, ck4)
                 ck12 = (ck4_m8, ck4_m4, ck4)
-                new_prev_long.append((ck6, ck8, ck12))
+                new_prev_long.append((ck3, ck6, ck8, ck12))
 
+                m3l = state["long_idx3"][bi].get(ck3) if (self.long_order3 and t >= W + 1 and t >= 2) else None
                 m6l = state["long_idx6"][bi].get(ck6) if (t >= W + 1 and t >= 5) else None
                 m8l = state["long_idx8"][bi].get(ck8) if (t >= 7) else None
                 m12l = state["long_idx12"][bi].get(ck12) if (t >= 11) else None
-                if not m6l and not m8l and not m12l:
+                if not m3l and not m6l and not m8l and not m12l:
                     continue
                 if probs_cpu is None:
                     probs_cpu = probs.cpu().numpy()
                 pb = probs_cpu[bi]
+
+                # 3L (strictly dt in (W, wl], 1 UTF-8 Chinese char)
+                if m3l:
+                    n_k = 0.0
+                    c_map = {}
+                    for ts_s, nb in m3l:
+                        d_s = t - ts_s
+                        if W < d_s <= wl:
+                            w = ld ** d_s
+                            n_k += w
+                            c_map[nb] = c_map.get(nb, 0.0) + w
+                    if n_k > 0.0:
+                        ak = self.ALPHA_3L
+                        pb *= ak / (n_k + ak)
+                        inv_d = 1.0 / (n_k + ak)
+                        for nb, cw in c_map.items():
+                            pb[nb] += cw * inv_d
 
                 # 6L (strictly dt in (W, wl])
                 if m6l:
@@ -502,6 +542,110 @@ class OnlineEpisodicPrior(nn.Module):
         state["prev_keys"] = cur_keys
         state["prev_s_norm"] = s_norm
         return log_p_next, entropy_next, surprise_curr, e_feat
+
+    @torch.no_grad()
+    def step_with_undo(
+        self,
+        x_t: torch.Tensor,
+        state: dict,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, dict]:
+        """Same exact step() as above, plus a tiny O(1) undo record for instant speculative rollback."""
+        B = x_t.size(0)
+        t = int(state["step_idx"])
+        W = self.window
+
+        undo: dict = {
+            "t": t,
+            "hist": state["hist"].clone(),
+            "prev_log_p": state["prev_log_p"].clone(),
+            "prev_keys": {k: v.clone() for k, v in state["prev_keys"].items()},
+            "prev_s_norm": state["prev_s_norm"].clone(),
+            "wrote_ring": False,
+        }
+        if t >= 1:
+            slot = (t - 1) % W
+            undo["wrote_ring"] = True
+            undo["slot"] = slot
+            undo["old_nb"] = state["ring_next_byte"][:, slot].clone()
+            undo["old_ts"] = state["ring_ts"][:, slot].clone()
+            undo["old_rk"] = {k: state["ring_keys"][k][:, slot].clone() for k in self.ORDERS}
+            if self.long_window > 0:
+                wl = self.long_window
+                lslot = (t - 1) % wl
+                undo["lslot"] = lslot
+                undo["old_prev_long_keys"] = list(state["prev_long_keys"])
+                undo["old_long_slot"] = [state["long_ring"][bi][lslot] for bi in range(B)]
+                undo["evicted"] = []
+                # Record whether each evicted item was actually at front of its bucket list
+                for bi in range(B):
+                    old = state["long_ring"][bi][lslot]
+                    ev_bi = []
+                    if old is not None:
+                        old_ts, old_nb, ok3, ok6, ok8, ok12 = old
+                        checks = [
+                            ("long_idx6", ok6),
+                            ("long_idx8", ok8),
+                            ("long_idx12", ok12),
+                        ]
+                        if self.long_order3:
+                            checks.append(("long_idx3", ok3))
+                        for name, okey in checks:
+                            lst = state[name][bi].get(okey)
+                            if lst and lst[0][0] == old_ts:
+                                ev_bi.append((name, okey, lst[0]))
+                    undo["evicted"].append(ev_bi)
+        elif self.long_window > 0:
+            undo["old_prev_long_keys"] = list(state["prev_long_keys"])
+
+        out = self.step(x_t, state)
+        return out[0], out[1], out[2], out[3], undo
+
+    @torch.no_grad()
+    def rollback_steps(self, state: dict, undo_records: list) -> None:
+        """Roll back a sequence of step_with_undo() calls in exact reverse chronological order."""
+        W = self.window
+        for undo in reversed(undo_records):
+            t = int(undo["t"])
+            state["hist"] = undo["hist"]
+            state["step_idx"] = t
+            state["prev_log_p"] = undo["prev_log_p"]
+            state["prev_keys"] = undo["prev_keys"]
+            state["prev_s_norm"] = undo["prev_s_norm"]
+            if undo["wrote_ring"]:
+                slot = int(undo["slot"])
+                state["ring_next_byte"][:, slot] = undo["old_nb"]
+                state["ring_ts"][:, slot] = undo["old_ts"]
+                for k in self.ORDERS:
+                    state["ring_keys"][k][:, slot] = undo["old_rk"][k]
+                if self.long_window > 0:
+                    lslot = int(undo["lslot"])
+                    ts_prev = t - 1
+                    B = state["hist"].size(0)
+                    state["prev_long_keys"] = undo["old_prev_long_keys"]
+                    for bi in range(B):
+                        pk3, pk6, pk8, pk12 = state["prev_long_keys"][bi]
+                        # Pop appended entries from step()
+                        app_checks = []
+                        if self.long_order3 and ts_prev >= 2:
+                            app_checks.append(("long_idx3", pk3))
+                        if ts_prev >= 5:
+                            app_checks.append(("long_idx6", pk6))
+                        if ts_prev >= 7:
+                            app_checks.append(("long_idx8", pk8))
+                        if ts_prev >= 11:
+                            app_checks.append(("long_idx12", pk12))
+                        for name, key in app_checks:
+                            lst = state[name][bi].get(key)
+                            if lst and lst[-1][0] == ts_prev:
+                                lst.pop()
+                                if not lst:
+                                    del state[name][bi][key]
+                        # Restore evicted front entries
+                        for name, okey, entry in undo["evicted"][bi]:
+                            state[name][bi].setdefault(okey, []).insert(0, entry)
+                        state["long_ring"][bi][lslot] = undo["old_long_slot"][bi]
+            elif self.long_window > 0:
+                state["prev_long_keys"] = undo["old_prev_long_keys"]
 
 
 # ===========================================================================
@@ -743,6 +887,77 @@ class SurpriseGatedDeltaMixer(nn.Module):
         state["S"] = S.detach()
         return out, state
 
+    @torch.no_grad()
+    def verify_chunk(
+        self,
+        x_chunk: torch.Tensor,          # (B, K_c, D)
+        state: Dict[str, torch.Tensor],
+        e_feat_chunk: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, list]:
+        """Verify K_c speculative draft bytes in ONE batched linear pass (amortizing weight bandwidth K_c x!).
+
+        Returns (out_chunk (B, K_c, D), step_states list of K_c exact rollback state dicts).
+        Mathematically identical to K_c sequential calls of step().
+        """
+        B, Kc, D = x_chunk.shape
+        H, dh = self.n_heads, self.head_dim
+
+        # 1. Causal short_conv across Kc steps, saving exact rollback conv_buf per step
+        conv_outs = []
+        conv_bufs = []
+        cbuf = state["conv_buf"]
+        for j in range(Kc):
+            co, cbuf = self.short_conv.step(x_chunk[:, j, :], cbuf)
+            conv_outs.append(co)
+            conv_bufs.append(cbuf.clone())
+        h_raw = F.silu(torch.stack(conv_outs, dim=1))  # (B, Kc, D)
+        h = self.conv_norm(h_raw)
+
+        # 2. ONE batched weight pass across all Kc bytes (amortizes BitLinear/BF16 weight HBM reads!)
+        if hasattr(self, "_fused_qkv") and self._fused_qkv is not None:
+            q_raw, k_raw, v_raw = self._fused_qkv(h)
+            q = F.silu(q_raw).view(B, Kc, H, dh)
+            k = F.silu(k_raw).view(B, Kc, H, dh)
+            v = v_raw.view(B, Kc, H, dh)
+        else:
+            q = F.silu(self.q_proj(h)).view(B, Kc, H, dh)
+            k = F.silu(self.k_proj(h)).view(B, Kc, H, dh)
+            v = self.v_proj(h).view(B, Kc, H, dh)
+        g_out = torch.sigmoid(self.g_proj(x_chunk))
+
+        q = F.normalize(q.float(), p=2, dim=-1)
+        k = F.normalize(k.float(), p=2, dim=-1)
+        v_f = v.float()
+
+        decay_logits = self.decay_proj(h_raw)
+        eta_logits = self.eta_proj(h_raw)
+        if self.ent_gate_proj is not None and e_feat_chunk is not None:
+            ent_mod = self.ent_gate_proj(e_feat_chunk.to(h_raw.dtype))
+            d_mod, w_mod = ent_mod.chunk(2, dim=-1)
+            decay_logits = decay_logits + d_mod
+            eta_logits = eta_logits + w_mod
+        alpha = torch.exp((-F.softplus(decay_logits.float())).clamp(min=-30.0, max=0.0))  # (B, Kc, H)
+        eta = torch.sigmoid(eta_logits.float())                                           # (B, Kc, H)
+
+        # 3. Step fast-weight S across Kc steps (tiny 96 KB state) and save exact rollback states
+        S = state["S"]
+        ys = []
+        step_states = []
+        for j in range(Kc):
+            S_dec = alpha[:, j].unsqueeze(-1).unsqueeze(-1) * S
+            kj = k[:, j]
+            vj = v_f[:, j]
+            v_pred = torch.einsum("bhd,bhdv->bhv", kj, S_dec)
+            u = eta[:, j].unsqueeze(-1) * (vj - v_pred)
+            S = S_dec + torch.einsum("bhd,bhv->bhdv", kj, u)
+            yj = torch.einsum("bhd,bhdv->bhv", q[:, j], S).to(x_chunk.dtype)
+            ys.append(yj)
+            step_states.append({"conv_buf": conv_bufs[j], "S": S.detach().clone()})
+
+        y_all = self.out_norm(torch.stack(ys, dim=1)).reshape(B, Kc, D)
+        out_chunk = self.o_proj(y_all * g_out)
+        return out_chunk, step_states
+
 
 class SurpriseGatedDeltaBlock(nn.Module):
     """Pre-Norm Surprise-Gated Delta Fast-Weight Block + 1.58-bit Slow Neocortex FFN."""
@@ -827,3 +1042,22 @@ class SurpriseGatedDeltaBlock(nn.Module):
             h2 = self.film2(h2, e_feat_t)
         x_t = x_t + self.ffn(h2)
         return x_t, state
+
+    @torch.no_grad()
+    def verify_chunk(
+        self,
+        x_chunk: torch.Tensor,
+        state: Dict[str, torch.Tensor],
+        e_feat_chunk: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, list]:
+        """Batched Kc-byte speculative verification matching Kc calls of step() bit-for-bit."""
+        h = self.norm1(x_chunk)
+        if self.film1 is not None and e_feat_chunk is not None:
+            h = self.film1(h, e_feat_chunk)
+        mix_out, step_states = self.mixer.verify_chunk(h, state, e_feat_chunk=e_feat_chunk)
+        x_chunk = x_chunk + mix_out
+        h2 = self.norm2(x_chunk)
+        if self.film2 is not None and e_feat_chunk is not None:
+            h2 = self.film2(h2, e_feat_chunk)
+        x_chunk = x_chunk + self.ffn(h2)
+        return x_chunk, step_states

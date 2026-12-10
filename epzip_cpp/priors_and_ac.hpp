@@ -208,10 +208,10 @@ struct OnlineEpisodicPrior {
     static constexpr int HASH_SIZE = 1 << HASH_BITS; // 8192 buckets
     static constexpr int HASH_MASK = HASH_SIZE - 1;
 
-    // Direction 2A: Tier-2 Hierarchical Long-Range Hippocampus (6L disjoint, 8L, 12L exact)
-    static constexpr int N_LONG_ORD = 3;
-    static constexpr int LONG_ORDERS[N_LONG_ORD] = {6, 8, 12};
-    static constexpr float LONG_ALPHAS[N_LONG_ORD] = {0.25f, 0.12f, 0.06f};
+    // Direction 2A / V6: Tier-2 Hierarchical Long-Range Hippocampus (optional 3L disjoint + 6L disjoint, 8L, 12L exact)
+    static constexpr int N_LONG_ORD = 4;
+    static constexpr int LONG_ORDERS[N_LONG_ORD] = {3, 6, 8, 12};
+    static constexpr float LONG_ALPHAS[N_LONG_ORD] = {0.50f, 0.25f, 0.12f, 0.06f};
     static constexpr int LONG_HASH_BITS = 15;
     static constexpr int LONG_HASH_SIZE = 1 << LONG_HASH_BITS; // 32768 buckets
     static constexpr int LONG_HASH_MASK = LONG_HASH_SIZE - 1;
@@ -221,6 +221,7 @@ struct OnlineEpisodicPrior {
     bool fix_entropy = false;
     int long_W = 0;
     float long_decay = 0.99998f;
+    bool long_order3 = false;
     std::vector<float> pow_decay;      // pow_decay[dt] = decay^dt for dt in [0..W+1]
     std::vector<float> long_pow_decay; // long_pow_decay[dt] = long_decay^dt for dt in [0..long_W+1]
 
@@ -251,14 +252,15 @@ struct OnlineEpisodicPrior {
     std::vector<uint16_t> long_bkt[N_LONG_ORD];      // long_W each
     std::vector<int32_t>  long_prev[N_LONG_ORD];     // long_W each (-1 = end of chain)
     std::vector<int32_t>  long_head[N_LONG_ORD];     // LONG_HASH_SIZE each (-1 = empty)
-    uint16_t prev_long_bkt[N_LONG_ORD] = {0, 0, 0};
+    uint16_t prev_long_bkt[N_LONG_ORD] = {0, 0, 0, 0};
 
-    void init(int window = 2048, float dec = 0.998f, bool fix_ent = false, int lw = 0, float ldec = 0.99998f) {
+    void init(int window = 2048, float dec = 0.998f, bool fix_ent = false, int lw = 0, float ldec = 0.99998f, bool l_ord3 = false) {
         W = window;
         decay = dec;
         fix_entropy = fix_ent;
         long_W = lw;
         long_decay = ldec;
+        long_order3 = l_ord3;
         pow_decay.resize(W + 2);
         pow_decay[0] = 1.0f;
         for (int i = 1; i <= W + 1; ++i) {
@@ -380,6 +382,7 @@ struct OnlineEpisodicPrior {
                 long_next_byte[lslot] = static_cast<uint8_t>(x_t);
                 long_ts[lslot] = t - 1;
                 for (int ti = 0; ti < N_LONG_ORD; ++ti) {
+                    if (ti == 0 && !long_order3) continue;
                     int ord = LONG_ORDERS[ti];
                     if ((t - 1) >= ord - 1) {
                         uint16_t bkt = prev_long_bkt[ti];
@@ -479,16 +482,18 @@ struct OnlineEpisodicPrior {
             }
         }
 
-        // 6. Tier-2 Hierarchical Long-Range Hippocampus (6L disjoint, 8L, 12L exact byte-verified)
+        // 6. Tier-2 Hierarchical Long-Range Hippocampus (optional 3L disjoint + 6L disjoint, 8L, 12L exact byte-verified)
         if (long_W > 0) {
             ring_raw[t & raw_mask] = static_cast<uint8_t>(x_t);
-            uint16_t cur_lbkt[N_LONG_ORD] = {0, 0, 0};
+            uint16_t cur_lbkt[N_LONG_ORD] = {0, 0, 0, 0};
             for (int ti = 0; ti < N_LONG_ORD; ++ti) {
+                if (ti == 0 && !long_order3) continue;
                 int ord = LONG_ORDERS[ti];
                 if (t < ord - 1) continue;
                 uint16_t bkt = hash_raw_suffix(ring_raw.data(), raw_mask, t, ord);
                 cur_lbkt[ti] = bkt;
-                if (ti == 0 && t <= W) continue; // 6L is strictly disjoint (dt > W)
+                const bool disjoint_tier = (ti == 0 || ti == 1); // 3L & 6L strictly disjoint (dt > W)
+                if (disjoint_tier && t <= W) continue;
 
                 int cur = long_head[ti][bkt];
                 int last_ts = t;
@@ -502,7 +507,7 @@ struct OnlineEpisodicPrior {
                     if (dt > long_W) break;
                     last_ts = ts;
 
-                    if (ts >= ord - 1 && (ti != 0 || dt > W)) {
+                    if (ts >= ord - 1 && (!disjoint_tier || dt > W)) {
                         bool eq = true;
                         for (int j = 0; j < ord; ++j) {
                             if (ring_raw[(ts - j) & raw_mask] != ring_raw[(t - j) & raw_mask]) {

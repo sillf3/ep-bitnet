@@ -69,23 +69,32 @@ class BitLinear(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x_n = self.norm(x)
-        x_q = _ActQuantInt8STE.apply(x_n, self.eps)
         if not self.training:
             ver = self.weight._version
-            cached = getattr(self, "_cached_wq", None)
-            if cached is None or getattr(self, "_cached_wq_ver", -1) != ver or cached.device != self.weight.device:
+            cached_wt = getattr(self, "_cached_w_tern", None)
+            if cached_wt is None or getattr(self, "_cached_wq_ver", -1) != ver or cached_wt.device != self.weight.device:
                 with torch.no_grad():
                     gamma = self.weight.abs().mean().clamp(min=self.eps)
-                    cached = torch.clamp(torch.round(self.weight / gamma), -1.0, 1.0) * gamma
-                    self._cached_wq = cached
+                    cached_wt = torch.clamp(torch.round(self.weight / gamma), -1.0, 1.0)
+                    self._cached_w_tern = cached_wt
+                    self._cached_gamma = gamma
                     self._cached_wq_ver = ver
-            w_q = cached
+            # Exact-integer factored BitLinear matmul: F.linear(x_int, w_tern) * (gamma / scale)
+            # In FP32, integer partial sums <= 128*K << 2^24 are 100% associative (zero M=1 vs M=4 drift!)
+            scale = 127.0 / x_n.abs().amax(dim=-1, keepdim=True).clamp(min=self.eps)
+            x_int = torch.clamp(torch.round(x_n * scale), -128.0, 127.0)
+            out = F.linear(x_int, cached_wt.to(x_int.dtype)) * (self._cached_gamma.to(x_int.dtype) / scale)
+            if self.bias is not None:
+                out = out + self.bias.to(out.dtype)
+            return out
         else:
-            if getattr(self, "_cached_wq", None) is not None:
-                self._cached_wq = None
+            if getattr(self, "_cached_w_tern", None) is not None:
+                self._cached_w_tern = None
+                self._cached_gamma = None
                 self._cached_wq_ver = -1
+            x_q = _ActQuantInt8STE.apply(x_n, self.eps)
             w_q = _WeightQuantTernarySTE.apply(self.weight, self.eps)
-        return F.linear(x_q, w_q.to(x_q.dtype), self.bias.to(x_q.dtype) if self.bias is not None else None)
+            return F.linear(x_q, w_q.to(x_q.dtype), self.bias.to(x_q.dtype) if self.bias is not None else None)
 
 
 def make_linear(

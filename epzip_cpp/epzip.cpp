@@ -334,7 +334,7 @@ struct ProfileTimers {
 struct EPZipModel {
     int d_model = 0, n_layers = 0, n_heads = 0, head_dim = 0, ffn_hidden = 0, vocab_size = 256, ent_dim = 6;
     int use_static = 1, use_episodic = 1, use_ood_gate = 1, episodic_window = 2048;
-    int fix_episodic_entropy = 0, ood_gate_source = 0, episodic_long_window = 0;
+    int fix_episodic_entropy = 0, ood_gate_source = 0, episodic_long_window = 0, episodic_long_order3 = 0;
     float episodic_decay = 0.998f, ood_ema_rho = 0.96f, ood_gate_threshold = 1.4f, ood_gate_slope = 2.5f, ood_neural_damp = 0.55f;
     float episodic_long_decay = 0.99998f;
 
@@ -390,6 +390,7 @@ struct EPZipModel {
         ood_neural_damp    = hf[4];
 
         fix_episodic_entropy = 0;
+        episodic_long_order3 = 0;
         ood_gate_source = 0;
         episodic_long_window = 0;
         episodic_long_decay = 0.99998f;
@@ -398,14 +399,18 @@ struct EPZipModel {
             float hf2 = 0.99998f;
             f.read(reinterpret_cast<char*>(hi2), sizeof(hi2));
             f.read(reinterpret_cast<char*>(&hf2), sizeof(hf2));
-            fix_episodic_entropy = hi2[0];
+            fix_episodic_entropy = (hi2[0] & 1);
+            episodic_long_order3 = ((hi2[0] >> 1) & 1);
             ood_gate_source      = hi2[1];
             episodic_long_window = hi2[2];
             episodic_long_decay  = hf2;
         }
-        // Optional runtime override for controlled Short-Only vs Dual-Scale benchmarking
+        // Optional runtime overrides for controlled Short-Only vs Dual-Scale vs 3L benchmarking
         if (const char* env_lw = std::getenv("EPZIP_LONG_WINDOW")) {
             episodic_long_window = std::atoi(env_lw);
+        }
+        if (const char* env_l3 = std::getenv("EPZIP_LONG_ORDER3")) {
+            episodic_long_order3 = std::atoi(env_l3);
         }
 
         auto read_f32 = [&](std::vector<float>& v, size_t n) {
@@ -539,7 +544,7 @@ struct EPZipModel {
         State st;
         if (use_episodic) {
             st.epi.init(episodic_window, episodic_decay, fix_episodic_entropy != 0,
-                        episodic_long_window, episodic_long_decay);
+                        episodic_long_window, episodic_long_decay, episodic_long_order3 != 0);
         }
         st.conv_buf.resize(n_layers);
         st.S.resize(n_layers);

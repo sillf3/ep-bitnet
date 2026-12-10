@@ -84,6 +84,8 @@ def export_model(
     ood_gate_slope = float(cfg.get("ood_gate_slope", 2.5))
     ood_neural_damp = float(cfg.get("ood_neural_damp", 0.55))
     fix_episodic_entropy = 1 if cfg.get("fix_episodic_entropy", False) else 0
+    episodic_long_order3 = 1 if cfg.get("episodic_long_order3", False) else 0
+    epz2_flags = fix_episodic_entropy | (episodic_long_order3 << 1)
     ood_src_str = str(cfg.get("ood_gate_source", "auto"))
     if ood_src_str == "neural" or (ood_src_str == "auto" and not use_static):
         ood_gate_source = 1
@@ -99,7 +101,7 @@ def export_model(
     misc_bytes_total = 0
     prior_bytes_total = 0
 
-    use_epz2 = bool(fix_episodic_entropy or ood_gate_source == 1 or episodic_long_window > 0)
+    use_epz2 = bool(epz2_flags or ood_gate_source == 1 or episodic_long_window > 0)
     with open(out_path, "wb") as f:
         # Magic + Version (EPZ1 for legacy V5, EPZ2 for V5.1 + Dual-Scale + Neural OOD)
         f.write(b"EPZ2" if use_epz2 else b"EPZ1")
@@ -130,7 +132,7 @@ def export_model(
         f.write(header_i)
         f.write(header_f)
         if use_epz2:
-            f.write(struct.pack("<3if", fix_episodic_entropy, ood_gate_source, episodic_long_window, episodic_long_decay))
+            f.write(struct.pack("<3if", epz2_flags, ood_gate_source, episodic_long_window, episodic_long_decay))
 
         # Static CompactByteNgramPrior section
         if prior is not None:
