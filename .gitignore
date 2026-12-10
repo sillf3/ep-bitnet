@@ -19,8 +19,9 @@ results/speedcheck/
 results/v2_vram_check/
 results/colab_verify/
 
-# Private local outreach/interview notes (do NOT push to public GitHub!)
+# Private local outreach/interview/upload notes (do NOT push to public GitHub!)
 paper/UESTC_Lab_Outreach_and_Interview_Guide.md
+paper_arxiv/ARXIV_UPLOAD_GUIDE.md
 results/V51_中文复盘速通卡.md
 results/V6_中文复盘速通卡.md
 
@@ -30,6 +31,11 @@ paper/*.aux
 paper/*.log
 paper/*.out
 paper/*.toc
+paper_arxiv/_build/
+paper_arxiv/*.aux
+paper_arxiv/*.log
+paper_arxiv/*.out
+paper_arxiv/*.toc
 
 # Compiled C++ binaries, exported binary models, scratch archives & zstd dicts
 *.exe

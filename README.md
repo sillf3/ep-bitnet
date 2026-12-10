@@ -1,226 +1,244 @@
-# EP-BitNet v6-Reasoner — Surprise-mHC, Shared-Weight Recurrent Reasoning, MTP-4 Speculative Byte Generation & Tier-2 `3L` Hippocampus (`v6-reasoner` Branch)
+# EP-BitNet: A 3.35 MB 1.58-Bit Complementary-Learning-Systems Byte Language Model with Recurrent Latent Reasoning, Speculative Decoding, and Native AVX-512 / Triton Co-Design
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Technical Report](https://img.shields.io/badge/Technical%20Report-18--Page%20PDF-b31b1b.svg)](paper_arxiv/EP_BitNet_Technical_Report.pdf)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](https://pytorch.org/)
-[![V6 Reasoner](https://img.shields.io/badge/V6%2012M%20BF16-1.3526%20(L2048:%201.3203)-2563EB.svg)](results/V6_REASONER_MASTER_REPORT.md)
-[![V6 ZeroStatic](https://img.shields.io/badge/3.35%20MB%20ZeroStatic-1.4087%20(Python%20OOD:%201.99)-16A34A.svg)](results/V6_REASONER_MASTER_REPORT.md)
-[![MTP-4 Spec Decode](https://img.shields.io/badge/MTP--4%20Lossless%20Gen-2.25x%20GPU%20%7C%201.96x%20CPU-7C3AED.svg)](results/V6_REASONER_MASTER_REPORT.md)
-[![Causality Tested](https://img.shields.io/badge/Causality%20%26%20O(1)%20Step-All%20V1--V6%20(0.0%20Leak)-brightgreen.svg)](tests/test_v6.py)
+[![C++20 AVX-512](https://img.shields.io/badge/C%2B%2B20%20epzip-10.14x%20vs%20FP32%20%7C%20348.5%20GOPS-0284C7.svg)](epzip_cpp/README.md)
+[![GPU Triton G2](https://img.shields.io/badge/Blackwell%20Triton%20G2-18.53x%20Delta%20%7C%20105.6%20KB%2Fs-16A34A.svg)](gpu_triton/README.md)
+[![3.35 MB ZeroStatic](https://img.shields.io/badge/3.35%20MB%20ZeroStatic-1.4087%20(L2048:%201.3738)-2563EB.svg)](results/V6_REASONER_MASTER_REPORT.md)
+[![MTP-4 Lossless](https://img.shields.io/badge/MTP--4%20Lossless%20Gen-2.25x%20GPU%20%7C%201.96x%20CPU-7C3AED.svg)](results/V6_REASONER_MASTER_REPORT.md)
+[![Causality Tested](https://img.shields.io/badge/Causality%20%26%20SHA--256-All%20V1--V6%20Verified-brightgreen.svg)](tests/test_v6.py)
 
-> **Branch Note:** This is the **`v6-reasoner`** research branch (**Surprise-Modulated Manifold-Constrained Hyper-Connections (`mHC`) + Manifold-Preserving Shared-Weight Recurrent Reasoning Loops (`R=2`, 0 extra BitLinear weights) + Lossless Sequential Byte `MTP-4` Speculative Generation + C++20 AVX-512 Tier-2 `3L` UTF-8 Chinese Hippocampus**). Published V4 remains untouched on `main`, V5 on `v5-hippocampus`, and V5.1 on `v5.1-scaling`.
->
-> 🧠 **V6-Reasoner Master Report**: [`results/V6_REASONER_MASTER_REPORT.md`](results/V6_REASONER_MASTER_REPORT.md)  
-> 🌟 **V5.1 Scaling & Dual-Scale Master Report**: [`results/V51_SCALING_MASTER_REPORT.md`](results/V51_SCALING_MASTER_REPORT.md)  
-> 📋 **V5 Hippocampus Master Report**: [`results/V5_MASTER_REPORT.md`](results/V5_MASTER_REPORT.md)  
-> ⚡ **Native C++20 CPU Engine (`epzip` EPZ2 + `3L`)**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | 🔥 **GPU Triton G2 (`gpu_triton`)**: [`gpu_triton/README.md`](gpu_triton/README.md)
+**EP-BitNet** is a tokenizer-free ($V=256$ raw bytes), constant-memory ($O(1)$ inference state) byte-level sequence architecture and full-stack hardware co-design built around **Complementary Learning Systems (CLS)**:
 
-## 🧠 V6-Reasoner Headline Breakthroughs
+1. **Slow 1.58-Bit Ternary Neocortex (`Single-Norm BitLinear`)** with exact-integer factored evaluation (`10,000x` lower parallel-vs.-streaming drift);
+2. **Fast Neural Surprise-Gated Delta Hippocampus (`SurpriseGatedDeltaMixer`)** maintaining strictly **$O(1)$ associative state** (`0.699 MB` at $L=16{,}384$ — **412× smaller** than a matched Transformer KV-cache);
+3. **Zero-Pretraining Dual-Scale Nonparametric Online Hippocampus (`OnlineEpisodicPrior`)** ($W_{\text{short}}=2\,$KB + $W_{\text{long}}=64\,$KB, including disjoint **Order-`3L`** for 3-byte UTF-8 CJK characters) fused via a strictly causal, anti-shadowing **Asymmetric OOD Log-Opinion Pool**;
+4. **EP-BitNet v6-Reasoner** decoupling reasoning depth from parameter footprint via **Surprise-Modulated `mHC`** ($K=4$ Birkhoff-polytope streams), **Shared-Weight Recurrent Latent Loops (`R=2`, 0 extra `BitLinear` weights)** with a manifold-preserving convex feedback bridge, and strippable **Sequential Byte `MTP-4`** lossless speculative decoding;
+5. **Two Bit-Verified Native Execution Engines**: zero-dependency **C++20 `epzip`** (`AVX-512 VNNI` / `AVX2` / `T-MAC LUT`, 100% SHA-256 bit-exact streaming arithmetic codec + native CPU generator/REPL) and **Blackwell `Triton G2`** (`SRAM-resident Delta`, real 2-bit `W2A8` INT8 Tensor Cores, and full-model CUDA Graphs).
 
-1. **Super-Additive `mHC × Loop R=2` Synergy on Hard Byte-Level Reasoning (`Track 1`, 3.6M Pure Neural, Zero Priors):**
-   - On **Symbolic Register Program Execution (`state_prog`)**, `V5.1 Base (R=1)` reaches `18.2%` ID / `1.9%` OOD exact match, `+mHC (R=1)` `16.5%`, `+Loop (R=2)` `60.4%`, and **`V6 Reasoner (mHC + Loop R=2)` surges to `85.8%` ID exact (`4.7×`) / `11.1%` OOD exact (`5.8×`)**, climbing monotonically on zero-shot test-time extrapolation **`R=3: 86.3%` ID / `11.6%` OOD** — with **zero extra BitLinear weights**!
-   - On **Zero-Shortcut MSB-First 5-Digit Carry Arithmetic**, `mHC` (`K=4` doubly-stochastic Birkhoff streams, `+0.02M` params) vaults uniform exact match from **`1.9% → 99.1%` (`100.0%` adversarial)**, while `Loop R=2` rescues 6-digit OOD generalization (`0.1% → 42.2%–43.8%` exact).
-2. **Full-Epoch Iso-Token `enwik8` Breakthrough (`Track 2`, 98.3M B = 1.09 Epochs, Full 5 MB Test) & Adaptive Early-Exit:**
-   - **Controlled `small6` (5.5M)**: `V5.1 BF16 (1.4310)` → `+mHC (1.4235, -0.0075)` → **`+mHC+LoopR2 (1.4176, -0.0134)`**; 1.58-bit `V5.1 (1.5156)` → **`V6 BitNet (1.5023, -0.0133)`** (identical gain, zero quantization tax!).
-   - **`base` (12M) Flagships**: **`V6_Full_BF16`** hits **`1.3526`** (`-0.0195 BPB` vs V5.1 `1.3721`, **`1.3203`** @ `L=2048`), **`V6_Full_BitNet`** (`4.79 MB` stripped) hits **`1.4136`** (`-0.0219 BPB`, **`1.3799`** @ `L=2048`), and **table-free `3.35 MB` `V6_ZeroStatic_BitNet`** hits **`1.4087`** (`-0.0256 BPB` vs V5.1, beating `22.58 MB` BF16 `12M Gated DeltaNet` `1.4312` at **`6.7×` smaller size**) and **`1.3738`** @ `L=2048` (**beating `53.68 MB` `28.5M Gated DeltaNet` `1.3763` at `16.0×` smaller size!**).
-   - **Test-Time Surprise-Gated Early-Exit**: `EE(0.0)` delivers **`1.3595` (BF16) / `1.4209` (BitNet) @ `73.7%` FLOPs** (67%–72% of Loop 2's gain at half the compute!).
-3. **5-Domain Public Standard OOD (`L=2048`) & Real Lossless `MTP-4` Speculative Generation (`2.25×` GPU / `1.96×` CPU):**
-   - `3.35 MB` table-free **`base_V6_ZeroStatic_BitNet`** breaks **sub-2.0 BPB on CPython Stdlib (`1.9908`**, beating `25.8 MB` BF16 `base_V6_Full_BF16` `2.0286`!), sets our **#1 overall Chinese neural BPB (`4.1481`)**, and slashes JSON OOD by `-0.345 BPB` (`2.5644 → 2.2197`).
-   - Exact-integer factored `BitLinear` eval (`1.14e-07` parity) + `forward_verify_chunk()` + $O(1)$ episodic undo-log delivers **`100%` bit-identical (`5/5` GPU+CPU)** greedy generation on `base_V6_Full_BitNet` with **`2.18×–2.25×` GPU** (`81.5%–84.7%` acceptance, `3.46–3.56 B/step`) and **`1.96×` CPU Ryzen Zen 5** real wall-clock speedup on Wikipedia & Python!
-4. **Native C++20 AVX-512 Tier-2 `3L` UTF-8 Chinese Rescue (`60/60` SHA-256 Bit-Exact Archives):**
-   - Adding disjoint long-range Order-3 (`dt ∈ (2048, 65536]`, `1 UTF-8 Chinese char = 3 bytes`) to `epzip.exe` slashes 256 KB **`chinese_utf8_lit`** by **`-0.279` (12M) / `-0.284` (29M) / `-0.231 BPB` (`ZeroStatic` `3.765 → 3.535`, beating `gzip -9` `3.675`!)**, while also improving `PG-19` (`-0.045`, sub-2.0 at `1.986`), `JSON` (`-0.020`, `0.921`), and `Python` (`-0.010`, `1.626`).
-
-![EP-BitNet v6 Hard Reasoning Benchmarks](results/v6_reasoner/figures/fig1_v6_hard_reasoning.png)
-![EP-BitNet v6 enwik8 Ablations and Adaptive Depth](results/v6_reasoner/figures/fig2_v6_enwik8_ablation_and_depth.png)
-![EP-BitNet v6 MTP-4 Speculative Decoding and Public OOD](results/v6_reasoner/figures/fig3_v6_mtp4_speculative_and_ood.png)
-![EP-BitNet v6 Tier-2 3L Chinese AC Compression](results/v6_reasoner/figures/fig4_v6_tier2_3l_chinese_ac.png)
+All experiments, ablations, and benchmarks in this repository were trained and verified end-to-end on a **single 8 GB laptop GPU (RTX 5070)** and **AMD Ryzen Zen 5 CPU**.
 
 ---
 
-## 🌟 V5.1-Scaling Headline Breakthroughs (Full-Epoch `5.5M → 12M → 28.5M` + Dual-Scale 64 KB)
+### Quick Navigation
 
-1. **Iso-Token Scaling Law (`5.5M → 12M → 28.5M`, 1.09 Epochs = 98.3M Bytes) & Shrinking 1.58-Bit Gap (`-41%`):**  
-   - **V5.1 BF16 ($O(1)$ State)** scales `1.4310 → 1.3721 → 1.3308` on Full 5 MB `enwik8` Test (`L=1024`), breaking **`1.30 BPB` (`1.2992`)** at `L=2048` and beating matched **ICLR 2025 `Gated DeltaNet`** at all 3 scales (`1.5299 / 1.4312 / 1.3763`) plus **`RoPE Transformer`** (`1.4603 / 1.3820`).
-   - **V5.1 1.58-Bit** scales `1.5156 (2.94 MB) → 1.4355 (4.41 MB) → 1.3807 (7.97 MB)` (`1.3487` @ `L=2048`). The quantization gap vs BF16 **shrinks monotonically by `-41%`** (`+0.0846 → +0.0634 → +0.0499 BPB`), and **`7.97 MB` 28.5M BitNet (`1.3807`) beats `21.90 MB` BF16 12M RoPE Transformer (`1.3820`)**!
-2. **Exact `h_epi` Shannon Entropy Fix (`-0.0083 BPB`) & `2.98 MB ZeroStatic` Neural-Surprise OOD Gate (`S_neural - S_epi`):**  
-   - Fixing unary-minus precedence in `OnlineEpisodicPrior` across PyTorch/Triton/C++ adds **`-0.0083 BPB`** (`1.4353 → 1.4270`) on controlled single-variable ablation (`small6`).
-   - Table-free **`2.98 MB ZeroStatic`** ties `22.40 MB` BF16 `12M Gated DeltaNet` on `enwik8` (`1.4343` vs `1.4312`, `7.5×` smaller!), slashes authentic `SchemaStore JSON` OOD by **`-0.4282 BPB`** (`2.7089 → 2.2807`, zero in-domain tax!), and ranks **#1 across all 9 models on authentic Chinese literature (`4.1813`)**.
-3. **Direction 2A Dual-Scale 64 KB Hippocampus vs `7-Zip PPMd` & `zstd -19` (80/80 SHA-256 Bit-Exact Archives):**  
-   - On `1 KB` packets across all 5 authentic public domains: **5/5 clean sweep** vs `PPMd-8`, `PPMd-16`, `zstd -19`, and `zstd+dict`.
-   - On `256 KB` long documents: Dual-Scale 64 KB slashes `SchemaStore JSON` by **`-0.626 BPB`** (`1.568 → 0.942`) and `CPython Stdlib` by **`-0.173 BPB`** (`1.837 → 1.664 / 1.636`, beating both `zstd -19 1.754` and `zstd+dict 1.675`), while `enwik8_test 256 KB` hits **`1.257 BPB`** (`42.3%` smaller than `PPMd-8 2.178`, `51.7%` smaller than `zstd -19 2.602`).
-4. **Native C++20 `EPZ2` AVX-512 Cache-Residency Scaling (`1.71× → 5.31× → 10.14×` vs FP32):**  
-   - At `28.5M` (`10.668 MB` `.epzmodel`, `6.625 MB` 2-bit weights L3-resident vs `114 MB` FP32 spilling to DRAM), native C++20 `AVX512_VNNI` hits **`10.14×` end-to-end single-core speedup** (`3,233 B/s`, `27,191 B/s` 16-stream, `348.5 GOPS`, `0.00e+00` int error).
+- **Full-Stack Technical Report (18-Page PDF)**: [`paper_arxiv/EP_BitNet_Technical_Report.pdf`](paper_arxiv/EP_BitNet_Technical_Report.pdf) | LaTeX Source: [`paper_arxiv/main.tex`](paper_arxiv/main.tex) | arXiv Source Bundle: [`paper_arxiv/EP_BitNet_arXiv_Submission.zip`](paper_arxiv/EP_BitNet_arXiv_Submission.zip)
+- **Native C++20 Edge Engine (`epzip`, EPZ2 + `3L`)**: [`epzip_cpp/README.md`](epzip_cpp/README.md) | Acceptance Report: [`results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md`](results/v5_cpu_epzip/EPZIP_ACCEPTANCE_REPORT.md)
+- **GPU `Triton G2` Kernel Suite (`gpu_triton`)**: [`gpu_triton/README.md`](gpu_triton/README.md) | Acceptance Report: [`results/v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md`](results/v5_gpu_triton/GPU_TRITON_ACCEPTANCE_REPORT.md)
+- **Milestone Experiment Reports & Raw JSON Logs**:
+  - **V6-Reasoner** (`mHC` + Recurrent Loops + `MTP-4` + Tier-2 `3L`): [`results/V6_REASONER_MASTER_REPORT.md`](results/V6_REASONER_MASTER_REPORT.md)
+  - **V5.1-Scaling** (Iso-token `5.5M -> 12M -> 28.5M`, Dual-Scale 64 KB, `EPZ2` 10.14×): [`results/V51_SCALING_MASTER_REPORT.md`](results/V51_SCALING_MASTER_REPORT.md)
+  - **V5-Hippocampus** (CLS Core, OOD Gate, Real-Wiki NIAH, 3-Seed Audit): [`results/V5_MASTER_REPORT.md`](results/V5_MASTER_REPORT.md)
+  - **V4 Archive** (1.41 MB Prior + Anti-Shadowing + Entropy-MoD, preserved at tag `v4-report`): [`results/V4_MASTER_REPORT.md`](results/V4_MASTER_REPORT.md) | [`paper/main.tex`](paper/main.tex)
 
-![EP-BitNet v5.1 Iso-Token Scaling Law](results/v51_scaling/figures/fig1_v51_scaling_law.png)
-![EP-BitNet v5.1 Multi-Scale Bit-Exact AC vs PPMd and zstd](results/v51_scaling/figures/fig3_v51_dualscale_multiscale_ac.png)
+<p align="center">
+  <img src="paper_arxiv/figures/fig1_architecture.png" alt="Full-Stack Architecture of EP-BitNet" width="100%"/>
+</p>
 
 ---
 
-## 🚀 V5-Hippocampus Full-Stack Highlights (Algorithm × Edge CPU × Datacenter GPU)
+## Headline Verified Findings
 
-1. **$O(1)$ Hippocampus Beats $O(N)$ Transformer on Full 5 MB `enwik8` & 412× Smaller State at 16K:**  
-   Coupling a **1.58-bit slow neocortex (`BitLinear`)**, **Surprise-Gated Delta fast-weight hippocampus (`SurpriseGatedDeltaMixer`)**, **90 KB $O(1)$ `OnlineEpisodicPrior`**, and a **zero-parameter Causal Surprise-Gap OOD Gate** achieves **`1.5225 Test BPB`** at 12M (`1.4891` continuous `L=2048`), beating `V5_Transformer_Episodic` (`1.5389`) while holding runtime state constant at **`0.699 MB`** up to `L=16,384` (vs. `288.11 MB` KV-cache, **412× smaller**). Our **`4.41 MB` 1.58-bit flagship** (`1.5731`) and **`2.98 MB` zero-offline-table BitNet** (`1.5711`) both beat `21.90 MB` full-precision RoPE Transformer (`1.5924`).
-2. **Real-Text Wikipedia Needle-in-a-Haystack & 8× Extrapolation (`1.2% → 100.0%`):**  
-   On cross-delimiter associative recall + 50% dynamic key overwrite buried inside real `enwik8` distractors (`L_train=256 → L=2048`), V4 additive GLA fails (`1.2%–1.9%`) and fair `ConvTransformer` collapses (`100.0% → 30.2%`), while **`0.69 MB` 1.58-bit `V5_Hippocampus_BitNet`** holds **`99.9% → 99.0%`** (`V5_DeltaSSM`: `100.0%`).
-3. **3-Seed Statistical Significance (`> 5σ`) & 5-Domain Zero-Shot Lossless Compression > `zstd -19`:**  
-   Across 3 seeds at `small6` (`1,600` steps), dual-surprise gating delivers `-0.0163 BPB` (`1.6098 ± 0.0014 → 1.5935 ± 0.0033`, `5.9×` lower variance than Transformer `1.6398 ± 0.0194`). Across **25 uniformly-spaced 1 KB packets over 5 domains** (100% bit-exact), our English-only `4.41 MB` 1.58-bit model zero-shot beats cold `zstd -19` on **all 5 domains** (`enwik8 1.508`, `Python 2.619`, `JSON 2.945`, `Chinese UTF-8 4.691`, `LaTeX 3.391`).
-4. **Edge CPU Engine — Zero-Dependency Native C++20 2-Bit `epzip` (`5.813 MB`, 100% L3-Resident):**  
-   Real 2-bit packed binary with 5 exact-parity GEMV backends (`0.00e+00` error: `SCALAR`, `FP32_SIMD`, `AVX2_VPSIGNB`, `AVX2_TMAC_LUT`, `AVX512_VNNI`), proving a 3-tier L3-cache speedup law vs. C++ AVX-512 FP32 FMA: **`3.55×` microbench (`173 GOPS`) → `5.09×–5.22×` single-core E2E (`5.8 KB/s`, `50×–105×` vs. PyTorch) → `9.35×` 16-stream parallel (`43.9 KB/s`, `396×–794×` vs. PyTorch)**, compressing 64 KB `enwik8` to **`1.509 BPB`** (`47.7%` smaller than `zstd -19`, SHA-256 bit-exact), plus native CPU `generate` & persistent-hippocampus `repl`.
-5. **GPU Engine — Blackwell `sm_120` `Triton G2` (`gpu_triton/`, integrated via `--use-triton`):**  
-   - **SRAM-Resident Chunkwise Gated Delta (Fwd + Analytical Bwd)**: **`6.12× (L=512) → 18.53× (L=4096)`** speedup & **`-67.6%`** activation VRAM (`min_cos = 0.9999999`);
-   - **Real 2-Bit Packed `W2A8` INT8 Tensor Cores (`0.00` Int Err, `8.00×` smaller HBM)**: beats BF16 cuBLAS **`1.84× ~ 6.19×`** on `50M–7B` shapes;
-   - **End-to-End Training (`fwd+bwd+AdamW`)**: **`2.34×–3.52×`** faster (`75–79k tok/s` at `L=512..2048`), **`-32% ~ -38%`** peak VRAM (`28.5M` fits in `2.61 GB`!);
-   - **CUDA-Graphed Streaming & Batched Serving**: **`1,591 B/s`** @ `B=1` (`32.8×` vs Eager, `1.65×` vs CG-BF16) and **`105,589 B/s` (`105.6 KB/s`)** @ `B=128` (`2.00×` vs CG-BF16 cuBLAS).
+### 1. Sub-4 MB Zero-Table Pareto Breakthrough on Full 90 MB `enwik8`
+All V5.1 and V6 `enwik8` models follow a strict **100% iso-token full-epoch protocol** (`98.30 MB = 1.09 epochs`, $L=1024$, evaluated over complete **5 MB Val** & **5 MB Test** splits):
 
-![EP-BitNet v5 Native C++20 CPU Acceleration Benchmark](results/v5_cpu_epzip/fig_epzip_cpu_benchmark.png)
-![EP-BitNet v5 GPU Triton G2 Acceptance Benchmark](results/v5_gpu_triton/fig_gpu_triton_benchmark.png)
+| Model (Full 5 MB `enwik8` Test) | Params | Deployed Size (Stripped) | $O(1)$ State? | Test BPB ($L=1024$) ↓ | Test BPB ($L=2048$) ↓ |
+| :--- | ---: | ---: | :---: | ---: | ---: |
+| `Ext_GatedDeltaNet_BF16` (ICLR '25, 12M) | 11.74M | 22.40 MB | Yes | 1.4312 | 1.4044 |
+| `Ext_RoPE_Transformer_BF16` (12M) | 11.48M | 21.90 MB | No ($O(N)$) | 1.3820 | — |
+| `Ext_GatedDeltaNet_BF16` (ICLR '25, 28.5M) | 28.14M | 53.68 MB | Yes | 1.4050 | 1.3763 |
+| **`base_V6_ZeroStatic_BitNet` (12M, 0 Static Table)** | **12.40M** | **3.35 MB** | **Yes** | **1.4087** | **1.3738** |
+| `base_V6_Full_BitNet` (12M, +1.41 MB Static) | 12.40M | 4.79 MB | Yes | 1.4136 | 1.3799 |
+| `base_V6_Full_BF16` (12M, `mHC + Loop R=2`) | 12.40M | 24.47 MB | Yes | **1.3526** | **1.3203** |
+| `large_V51_Hipp_BitNet` (28.5M, 1.58-bit) | 28.48M | 7.97 MB | Yes | 1.3807 | 1.3487 |
+| **`large_V51_Hipp_BF16` (28.5M, V5.1)** | **28.48M** | **55.66 MB** | **Yes** | **1.3308** | **1.2992** |
 
----
+- **16.0× Smaller Pareto Win**: Table-free **`3.35 MB` `base_V6_ZeroStatic_BitNet`** (`1.3738 BPB` @ $L=2048$) outperforms a **16.0× larger `53.68 MB`** 28.5M BF16 `Gated DeltaNet` (`1.3763 BPB`), breaks **sub-2.0 BPB on zero-shot CPython 3.12 stdlib (`1.9908`)**, and achieves our **#1 neural BPB on classical Chinese UTF-8 (`4.1481`)**.
+- **Shrinking 1.58-Bit Quantization Gap (`-41%`)**: Scaling from `5.5M -> 12M -> 28.5M` narrows the 1.58-bit vs. BF16 gap monotonically from `+0.0846 -> +0.0634 -> +0.0499 BPB` while BF16 breaks **`1.30 BPB` (`1.2992`)**.
+- **Surprise-Gated Adaptive Early-Exit**: Routing easy bytes directly out of Loop 0 (`EE(0.0)`) captures **67%–72%** of Loop 2's compression gain at **73.7% FLOPs** (`1.3595` BF16 / `1.4209` BitNet) with zero retraining.
 
-## 📦 Historical V4 Baseline Reference (`main` Branch)
-
-# EP-BitNet v4: Compact Entropy-Modulated 1.58-Bit Byte Language Models
-
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](https://pytorch.org/)
-[![Tokenizer-Free](https://img.shields.io/badge/Vocab-256%20Bytes%20(Tokenizer--Free)-blue.svg)](#)
-[![Causality Tested](https://img.shields.io/badge/Causality%20%26%20O(1)%20Step-All%20V1--V4%20Configs%20(0.0%20Leak)-brightgreen.svg)](tests/test_v4.py)
-[![Total Size](https://img.shields.io/badge/12M%201.58b%20Total%20Deployed-4.41%20MB%20(Incl.%20Prior)-red.svg)](#)
-
-**EP-BitNet v4** is a tokenizer-free, constant-memory ($O(1)$ inference state) byte-level sequence architecture coupling an **ultra-compact 1.41\,MB Order-1-backed sparse 2-fold OOF statistical prior** ($41\times$ smaller than dense FP16 tables) with a **single-norm 1.58-bit Gated Linear State-Space (SSM)** backbone, **strictly causal Entropy-MoD**, and **Universal Anti-Shadowing Prior Fusion**.
-
-> 📄 **Technical Report v4 (LaTeX / Overleaf-ready)**: [`paper/main.tex`](paper/main.tex) | [`paper/EP_BitNet_Overleaf.zip`](paper/EP_BitNet_Overleaf.zip)  
-> 📋 **Full V4 Master Experiment Report & Raw JSON Logs**: [`results/V4_MASTER_REPORT.md`](results/V4_MASTER_REPORT.md)  
-> 🏷️ **V3 Archive Tag**: `v3-report` (previous Colab L4 3,000-step + 28\,M scaling snapshot preserved cleanly)
+<p align="center">
+  <img src="paper_arxiv/figures/fig2_scaling_and_avx512.png" alt="Iso-Token Scaling Law and AVX-512 Cache-Residency Scaling" width="100%"/>
+</p>
+<p align="center">
+  <img src="paper_arxiv/figures/fig5_enwik8_v6_depth.png" alt="V6 enwik8 Ablations, 12M Flagships, and Adaptive Early-Exit" width="100%"/>
+</p>
 
 ---
 
-## ✨ What's New in V4 (Systematic Resolution of Every Deployment & Evaluation Gap)
+### 2. Super-Additive `mHC × Loop` Synergy on Pure-Neural Hard Reasoning
+On **3.6M pure-neural models** (zero static/episodic priors, zero chain-of-thought scratchpad tokens):
 
-1. **$41\times$ Prior Table Compression (`57.73 MB → 1.41 MB`) & Honest Total Deployed Accounting:**  
-   Replaces dense `(R, 256)` FP16 tables with **Order-1-backed sparse Top-12 `uint8` quantization** (`CompactByteNgramPrior`, exact $\sum P \equiv 1$ within `0.0001`, zero `step()` error). Counting **both** 1.58-bit neural weights (`3.00 MB`) **and** the entire prior table (`1.41 MB`), our 12\,M flagship `V4_MoD_NoDeltaT_BitNet` deploys in just **`4.41 MB` total** ($5.0\times$ smaller than 21.9\,MB RoPE Transformer).
-2. **Universal Anti-Shadowing Prior Fusion (Improves BOTH RoPE Transformer & Linear-SSM):**  
-   Single-factor ablations prove naive prior fusion (`NaiveCrutch`, $\lambda \to 0.959 \to 0.856$) degrades below prior-free baselines (`+0.016 BPB`), while **either** `Auxiliary Pure-Neural Loss` or `Prior-Dropout` independently breaks the crutch. Crucially, the exact same 1.41\,MB Anti-Shadowing Prior boosts standard RoPE Transformers by **`-0.1000 Test BPB`** across 3 seeds at 5\,M (`1.7594 → 1.6594`) and **`-0.0502 Test BPB`** at 12\,M (`1.5924 → 1.5422`), while boosting Linear-SSM by **`-0.0215 Test BPB`** ($7\times$ above seed noise `±0.0031`).
-3. **Single-RMSNorm `BitLinear` (`-58.9%` VRAM) & Controlled Routing Findings:**  
-   Eliminating redundant internal `RMSNorm` after block-level `EntropyFiLM` slashes 12\,M BitNet training peak VRAM from **`7,967 MB → 3,277 MB`**. At matched 65.0% vs. 65.4% compute, Causal Entropy-MoD crushes `Random-MoD` by **`-0.0541 Test BPB`** (`1.7402` vs. `1.7943`). We also candidly report that under short training budgets at 5\,M--12\,M scale, an Iso-FLOP 4-layer dense model (`V4_Dense4L_BF16`, `1.6365`) still edges out 6-layer conditional skipping (`1.6528`).
-4. **True $O(1)$ `forward_step` Streaming (`250×` Smaller State at 16\,KB) & Fair `zstd --train` Compression:**  
-   Exact step-by-step `forward_step` inference matches parallel `forward` within `3.8e-6` and holds inference state constant at **`0.576 MB`** up to `L = 16,384` bytes (vs. `144.0 MB` Transformer KV-cache), while Entropy-MoD cuts streaming latency by `26%`. Across **20 uniformly spaced 1\,KB test packets** and an **8\,KB contiguous stream** (100% bit-exact verified), our **4.41\,MB total-size** model averages **`228.1 B` (`1.7824 ± 0.4310 BPB`)**—beating **`zstd -19` with a 1.4\,MB dictionary trained on the identical 90\,MB corpus** (`332.2 B`, `2.5957 BPB`) by **31.3%** and standalone 1.41\,MB prior coding (`323.5 B`, `2.5277 BPB`) by **29.5%**.
+- **Symbolic Register Program Execution (`state_prog`)**:
+  - `V5.1 Base (R=1)`: `18.2%` ID exact / `1.9%` OOD exact
+  - `+mHC Only (R=1)`: `16.5%` ID exact / `1.8%` OOD exact
+  - `+Loop Only (R=2)`: `60.4%` ID exact / `6.7%` OOD exact
+  - **`V6 Reasoner (mHC + Loop R=2)`**: **`85.8%` ID exact (`4.7×`) / `11.1%` OOD exact (`5.8×`)** — `+25.4 pts` above the sum of individual modules, adding **zero extra `BitLinear` weights**!
+  - **Zero-Shot Test-Time Extrapolation (`R=3`, unseen in training)**: Monotonically climbs further to **`86.3%` ID / `11.6%` OOD**, unlocked by our manifold-preserving convex `TopDownFeedbackBridge`.
+- **MSB-First 5-Digit Carry Arithmetic (`carry_arith`)**: `mHC` (`K=4` doubly stochastic Birkhoff streams, `+0.02M` params) vaults uniform exact match from **`1.9% -> 99.1%`** (`100.0%` adversarial), while `Loop R=2` rescues unseen 6-digit OOD generalization (`0.1% -> 42.2%–43.8%` exact, `91.4%` byte acc).
+- **Multi-Hop Associative Recall (`multihop`)**: Every model—including `1.12 MB` 1.58-bit `BitNet`—hits **`100.0%` 1-hop**, while `mHC` lifts 2-hop byte accuracy by **`+13.6 pts`** (`23.8% -> 37.4%`).
 
----
-
-## 📊 Experimental Results (Full 90\,MB `enwik8`, Complete 5\,MB Val / 5\,MB Test)
-
-### 1. Universal Anti-Shadowing & Single-Factor Ablation (`small6` ~5.1\,M, RTX 5070 BF16)
-
-![Anti-Shadowing and Gate Dynamics](paper/figures_v4/fig1_v4_anti_shadowing.png)
-
-| Variant (`small6`, 1,600 steps) | Params (M) | Neural (MB) | Prior (MB) | **Total (MB)** | Active (Pad %) | Test BPB (s42) ↓ | 3-Seed Test BPB ↓ |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `V4_B0_Transformer` | 5.10 | 9.73 | 0.00 | 9.72 | 100% | 1.7875 | 1.7594 ± 0.0348 |
-| **`V4_B0_Plus_AntiShadow`** | 5.21 | 9.94 | 1.41 | 11.35 | 100% | **1.6327** | **1.6594 ± 0.0439** |
-| `V4_B1_LinearSSM` | 5.36 | 10.23 | 0.00 | 10.23 | 100% | 1.7382 | 1.7355 ± 0.0023 |
-| **`V4_Flat_BF16`** | 5.48 | 10.45 | 1.41 | 11.86 | 100% | **1.7126** | **1.7140 ± 0.0031** |
-| `V4_MoD_NoDeltaT_BF16` | 5.49 | 10.47 | 1.41 | 11.88 | 65.0% (73.5%) | 1.7402 | 1.7418 ± 0.0011 |
-| `V4_MoD_BF16` (mult. $\Delta t$) | 5.49 | 10.47 | 1.41 | 11.88 | 65.0% (73.5%) | 1.7482 | — |
-| `V4_RandomMoD_BF16` | 5.49 | 10.47 | 1.41 | 11.88 | 65.4% (65.4%) | 1.7943 | — |
-| `V4_Dense4L_BF16` (Iso-FLOP) | 3.70 | 7.06 | 1.41 | 8.46 | 100% (4L) | 1.7326 | — |
-| **`V4_MoD_NoDeltaT_BitNet`** | 5.49 | **1.53** | 1.41 | **2.93** | 65.0% (73.5%) | 1.8225 | — |
-| `V4_Abl_NaiveCrutch` ($b_0{=}0,p{=}0,\alpha{=}0$) | 5.48 | 10.45 | 1.41 | 11.86 | 100% | 1.7542 | — |
-| `V4_Abl_NoPriorDrop` (Aux only) | 5.48 | 10.45 | 1.41 | 11.86 | 100% | **1.7097** | — |
-| `V4_Abl_NoAuxLoss` (Drop only) | 5.48 | 10.45 | 1.41 | 11.86 | 100% | 1.7129 | — |
-| `V4_Abl_FiLMOnly` (no logit prior) | 5.47 | 10.44 | 1.41 | 11.84 | 100% | 1.7240 | — |
-
-### 2. Prior Compression Sweep ($41\times$) & Base (~12\,M) Total-Size Comparison
-
-![Prior Compression and Base Total Size](paper/figures_v4/fig2_v4_total_pareto.png)
-
-| Variant (`base` ~12\,M, 2,000 steps) | Neural (MB) | Prior (MB) | **Total (MB)** | Active % | Full Val BPB ↓ | Full Test BPB ↓ | Eval kB/s ↑ | VRAM (MB) |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `V4_B0_Transformer` | 21.90 | 0.00 | 21.90 | 100% | 1.6148 | 1.5924 | **565.8** | 1355 |
-| **`V4_B0_Plus_AntiShadow`** | 22.23 | 1.41 | 23.63 | 100% | **1.5728** | **1.5422** | 386.2 | 1587 |
-| `V4_B1_LinearSSM` | 22.40 | 0.00 | 22.40 | 100% | 1.6313 | 1.6282 | 243.5 | 2689 |
-| `V4_Flat_BF16` | 22.73 | 1.41 | 24.13 | 100% | 1.6290 | 1.6240 | 204.0 | 2918 |
-| `V4_Dense4L_BF16` (8.0\,M) | 15.28 | 1.41 | 16.69 | 100% (4L) | 1.6410 | 1.6365 | 283.4 | 1983 |
-| `V4_MoD_NoDeltaT_BF16` | 22.75 | 1.41 | 24.16 | 65.0% | 1.6560 | 1.6528 | 238.3 | 2837 |
-| **`V4_MoD_NoDeltaT_BitNet`** | **3.00** | **1.41** | **4.41** | **65.0%** | 1.7103 | 1.7009 | 149.1 | **3277** |
-
-### 3. Real `enwik8` Test Routing Interpretability (Zero Synthetic Spikes)
-
-![Real enwik8 Causal Entropy-MoD Routing](paper/figures_v4/fig3_v4_entropy_mod_real.png)
-
-### 4. True $O(1)$ Long-Context Streaming (`16K`) & Fair Multi-Packet Lossless Compression (vs. `zstd --train`)
-
-![Long-Context Memory and Fair Multi-Packet Compression](paper/figures_v4/fig4_v4_longctx_and_compression.png)
-
-| Codec (100% Bit-Exact Verified) | Total Deployed | 20×1\,KB Mean Bytes | 20×1\,KB BPB (mean ± std) ↓ | 8\,KB Stream BPB ↓ |
-| :--- | ---: | ---: | ---: | ---: |
-| `gzip -9` / `bzip2 -9` / `lzma -9` (cold) | — | 491–581\,B | 3.84 – 4.54 | 3.65 – 3.78 |
-| `zstd -19` (110\,KB 90\,M dict) | 0.11\,MB | 357.8\,B | 2.7949 ± 0.6061 | 2.9160 |
-| **`zstd -19` (1.4\,MB 90\,M dict)** | **1.40\,MB** | 332.2\,B | 2.5957 ± 0.5353 | 2.6094 |
-| **`Pure_Compact_Prior` + 32b AC** | **1.41\,MB** | 323.5\,B | 2.5277 ± 0.5615 | 2.3828 |
-| **`V4_MoD_NoDeltaT_BitNet` + AC** | **4.41\,MB** | **228.1\,B** | **1.7824 ± 0.4310** | **1.7559** |
-| `V4_B1_LinearSSM` + AC (continuous $O(1)$) | 22.40\,MB | 218.2\,B | 1.7051 ± 0.4643 | **1.6953** |
-| `V4_B0_Transformer` + AC (512-cap) | 21.90\,MB | 213.1\,B | 1.6645 ± 0.4255 | 1.7246 |
-| **`V4_B0_Plus_AntiShadow` + AC** | 23.63\,MB | **202.0\,B** | **1.5777 ± 0.3984** | **1.6680** |
+<p align="center">
+  <img src="paper_arxiv/figures/fig4_hard_reasoning.png" alt="Hard Byte-Level Algorithmic Reasoning Benchmarks" width="100%"/>
+</p>
 
 ---
 
-## 🚀 Quick Start (Reproduce All V4 Results on a Single 8\,GB GPU)
+### 3. Real Lossless `MTP-4` Speculative Decoding & Tier-2 `3L` UTF-8 Compression
+- **Exact-Integer Factored `BitLinear` Eval Parity (`10,000×` Tighter)**: Computing `linear(x_int, w_tern) * (gamma / s)` eliminates floating-point non-associativity between $M=1$ and $M=4$ (`1.15e-3 -> 1.14e-7` parity error). Paired with batched `forward_verify_chunk()` and $O(1)$ episodic undo-rollback, strippable `MTP-4` delivers **100% bit-identical (`5/5` GPU+CPU)** greedy generation on `base_V6_Full_BitNet` with **`2.18×–2.25×` GPU** (`81.5%–84.7%` acceptance, `3.46–3.56 B/step`) and **`1.96×` CPU Ryzen Zen 5** wall-clock speedups.
+- **Native C++20 AVX-512 Tier-2 `3L` Compression (`60/60` SHA-256 Bit-Exact Archives)**:
+  - **1 KB short packets (5/5 public domains)**: 2-bit `epzip` sweeps `7-Zip PPMd-8`, `PPMd-16`, cold `zstd -19`, and 1.4 MB-dictionary `zstd -19` on all 5 domains (`1.172` vs. `4.398 PPMd-8` / `2.695 dict-zstd` on `enwik8`).
+  - **256 KB long documents**: Disjoint long-range Order-`3L` ($W_{\text{long}}=64\,$KB, matching 3-byte UTF-8 Chinese characters) slashes 256 KB classical Chinese by **`-0.279` (12M) / `-0.284` (29M) / `-0.231 BPB` (`ZeroStatic` `3.765 -> 3.535`, beating `gzip -9` `3.675` with an English-only 3 MB table-free model!)**, while hitting **`1.257 BPB`** on `enwik8` (`42.3%` smaller than `PPMd-8`, `51.7%` smaller than `zstd -19`) and **`1.626 BPB`** on `CPython 3.12` (beating both cold and dictionary `zstd -19`).
 
+<p align="center">
+  <img src="paper_arxiv/figures/fig6_mtp4_and_ood.png" alt="MTP-4 Lossless Speculative Speedup and 5-Domain Public OOD" width="100%"/>
+</p>
+<p align="center">
+  <img src="paper_arxiv/figures/fig7_tier2_3l_ac.png" alt="Native C++20 AVX-512 Tier-2 3L Lossless Compression" width="100%"/>
+</p>
+
+---
+
+### 4. Hardware-Native CPU (`epzip`) & GPU (`Triton G2`) Co-Design
+
+| Workload Regime | Optimal Backend | Measured Throughput | Speedup & Key Hardware Physics |
+| :--- | :--- | ---: | :--- |
+| Edge single-stream ($B=1$, 12M) | C++20 `epzip` (`AVX512_VNNI`) | **5,835 B/s** (`179 us/B`) | **5.31×** vs C++ FP32 (`50×–105×` vs PyTorch); 2.74 MB 2-bit weights 100% L3-resident |
+| Edge single-stream ($B=1$, 28.5M) | C++20 `epzip` (`AVX512_VNNI`) | **3,233 B/s** (`348.5 GOPS`) | **10.14×** vs C++ FP32 (6.625 MB 2-bit in L3 vs. 114 MB FP32 spilling to DRAM) |
+| Edge multi-stream (16 cores, 12M) | C++20 `epzip` (OpenMP 16T) | **44,988 B/s** | **9.35×** vs C++ FP32; avoids 16-core DRAM bandwidth wall |
+| Batched GPU serving ($B=128$, 12M) | GPU `Triton G2` (`CUDA Graph + W2A8`) | **105,589 B/s** (`105.6 KB/s`) | **2.00×** vs CG-BF16 cuBLAS (**32.8×** vs Eager at $B=1$); `8.00×` HBM savings |
+| Long-sequence training ($L\le 4096$) | GPU `Triton G2` (`SRAM Delta + STE`) | **75.7–78.9k tok/s** | **18.53×** pure Delta (`-67.6%` mem); **3.52×** full train (`-38%` VRAM; 28.5M fits in 2.61 GB) |
+
+<p align="center">
+  <img src="paper_arxiv/figures/fig3_gpu_triton.png" alt="GPU Triton G2 Acceptance Suite on RTX 5070 Blackwell" width="100%"/>
+</p>
+
+---
+
+## Quick Start
+
+### 1. Install Dependencies & Run Automated Causality / Parity Gates
 ```bash
-# 1. Install dependencies
 pip install -r requirements.txt
 
-# 2. Verify causality (0.0 future grad), O(1) forward_step equivalence, and bit-exact streaming AC
+# Verify zero future-gradient leakage (0.0), parallel-vs.-streaming parity,
+# mHC doubly stochastic spectral norm (<= 1.001), MTP-4 rollback, and bit-exact AC:
+python tests/test_v6.py
+python tests/test_v51.py
+python tests/test_v5.py
 python tests/test_v4.py
+```
 
-# 3. Prior compression sweep (0.45 MB -> 57.7 MB) & OOF calibration
-python run_v4_prior_sweep.py
+### 2. Reproduce V6-Reasoner & V5.1 Iso-Token Scaling (Single 8 GB GPU)
+```bash
+# Track 1: Hard byte-level reasoning benchmarks (state_prog, carry_arith, multihop)
+python run_v6_reasoning_bench.py --device cuda
 
-# 4. Run full V4 controlled experiments (auto-downloads enwik8, supports --resume)
-python run_v4_suite.py --stage all --steps 1600 --small-bs 32 --small-ga 1 --base-steps 2000 --base-bs 16 --base-ga 2 --eval-batches 0 --resume
+# Track 2: Full-epoch 90 MB enwik8 V6 ablations, 12M flagships, early-exit, OOD & MTP-4
+python run_v6_enwik8_suite.py --stage all --use-triton
 
-# 5. Long-context O(1) vs KV-Cache streaming benchmark (512 -> 16,384 bytes)
-python run_v4_longctx_bench.py
+# V5.1 3-scale iso-token scaling (5.5M -> 12M -> 28.5M) + external baselines
+python run_v51_scaling_suite.py --stage all --use-triton
 
-# 6. Fair 20x1KB + 8KB lossless compression benchmark vs zstd --train
-python run_v4_compression_bench.py --ckpt-dir results/v4_base_flagship --prior data/prior_cache/prior_enwik8_90m_compact_o1backed_k8192_16384_16384_top12_full.pt
+# Build 5 authentic public OOD evaluation corpora (enwik8, CPython, PG-19, SchemaStore, UTF-8 Chinese)
+python build_public_ood.py
+```
 
-# 7. Regenerate all 4 lossless PNG + vector PDF figures
-python plot_v4_figures.py
+### 3. Build & Run Zero-Dependency Native C++20 `epzip` (CPU AVX2 / T-MAC / AVX-512)
+```bash
+# Compile standalone C++20 binary (GCC 13+ / Clang with AVX2 or AVX-512 & OpenMP)
+g++ -O3 -march=native -fopenmp -std=c++20 -Wall -Wextra -Wno-unused-parameter \
+    epzip_cpp/epzip.cpp -o epzip_cpp/epzip
+
+# Export a trained 1.58-bit PyTorch checkpoint -> true 2-bit .epzmodel binary
+python epzip_cpp/export_epzip.py \
+    --ckpt results/v51_scaling/part2_base12m/base_V51_ZeroStatic_BitNet_best.pt \
+    --out  base_zerostatic.epzmodel
+
+# Lossless bit-exact compression / decompression (supports Dual-Scale 64 KB + Tier-2 3L)
+./epzip_cpp/epzip compress   base_zerostatic.epzmodel input.txt output.epz avx512 1
+./epzip_cpp/epzip decompress base_zerostatic.epzmodel output.epz recovered.txt avx512 1
+
+# Native CPU autoregressive byte generation & persistent-hippocampus interactive REPL
+./epzip_cpp/epzip generate base_zerostatic.epzmodel "In computer science, " 512 0.8 32 avx512 42
+./epzip_cpp/epzip repl     base_zerostatic.epzmodel 400 0.75 32 avx512
+```
+
+### 4. Run GPU `Triton G2` Kernels & 5-Gate Blackwell Acceptance
+```bash
+# Run full 5-gate GPU acceptance (SRAM Delta, 2-bit W2A8 INT8-TC, full training, CUDA Graphs)
+python gpu_triton/verify_and_bench_gpu.py
+```
+
+### 5. Regenerate Technical Report Figures & Audit Package
+```bash
+python paper_arxiv/generate_arxiv_figures.py
+python paper_arxiv/verify_and_package.py
 ```
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```text
 ep-bitnet/
 ├── src/
-│   ├── prior.py            # V4 CompactByteNgramPrior (1.41 MB Order-1-backed Top-12) + 2-fold OOF builder
-│   ├── bitlinear.py        # Memory-efficient custom STE 1.58-bit BitLinear & RMSNorm
-│   ├── backbone.py         # Chunkwise Gated Linear SSM, single_norm fix, forward_step O(1) & RoPE KV-cache
-│   ├── model.py            # Unified EPBitNetModel (V1-V4, Entropy-MoD, Random-MoD, B0+AntiShadow, forward_step)
-│   ├── train.py            # Auto AMP trainer, consistent full-5MB val selection, full RNG resume, transparent LR
-│   ├── compress.py         # Bit-exact 32-bit Arithmetic Coder powered by O(1) forward_step
-│   ├── chunking.py         # Strictly causal horizontal entropy/fixed byte patcher (V1)
-│   └── data.py             # enwik8 downloader & deterministic byte batching
-├── tests/
-│   ├── test_v4.py          # V4 causality, gradient coverage, forward_step equivalence & streaming AC tests
-│   └── test_causality.py   # V1-V3 causality & chunkwise equivalence tests
-├── results/
-│   ├── V4_MASTER_REPORT.md # Consolidated V4 tables & reviewer-response summary
-│   ├── v4_prior_sweep/     # Raw JSON for 0.45 MB .. 57.73 MB prior sweep
-│   ├── v4_small6_main/     # All 15 controlled small6 JSON logs & summary
-│   ├── v4_small6_seeds/    # 3-seed significance JSON logs & summary
-│   ├── v4_base_flagship/   # All 7 base (~12M) JSON logs & summary
-│   ├── v4_compression/     # Fair 20x1KB + 8KB lossless compression vs zstd --train
-│   └── v4_longctx/         # 512..16,384 O(1) vs KV-Cache streaming JSON logs
-├── paper/
-│   ├── main.tex            # Complete V4 technical report (LaTeX)
-│   ├── figures_v4/         # 4 spotless 300-DPI PNG + vector PDF V4 figures
-│   └── EP_BitNet_Overleaf.zip # Ready-to-upload Overleaf archive
-├── run_v4_prior_sweep.py
-├── run_v4_suite.py
-├── run_v4_compression_bench.py
-├── run_v4_longctx_bench.py
-├── plot_v4_figures.py
+│   ├── bitlinear.py            # Single-Norm STE 1.58-bit BitLinear & exact-integer eval factorization
+│   ├── hippocampus.py          # SurpriseGatedDeltaMixer (O(1) Delta fast weights) & Dual-Scale OnlineEpisodicPrior
+│   ├── v6_reasoner.py          # SurpriseManifoldHC (Birkhoff mHC), TopDownFeedbackBridge, Loop R, MTP-4 & Early-Exit
+│   ├── prior.py                # 1.41 MB Order-1-backed Top-12 CompactByteNgramPrior + 2-fold OOF builder
+│   ├── backbone.py             # Chunkwise Gated Linear SSM, RoPE Transformer & Gated DeltaNet baselines
+│   ├── model.py                # Unified EPBitNetModel (V1-V6), Asymmetric OOD Log-Opinion Pool & O(1) forward_step
+│   ├── train.py                # Auto BF16-AMP trainer, Triton integration, full-5MB eval & RNG-exact resume
+│   ├── compress.py             # Bit-exact 32-bit streaming Arithmetic Coder
+│   ├── chunking.py             # Strictly causal entropy/fixed byte patcher (V1)
+│   └── data.py                 # enwik8 downloader & deterministic byte batching
+├── epzip_cpp/                  # Zero-dependency C++20 2-bit engine (AVX512_VNNI, AVX2, T-MAC LUT, EPZ2 + 3L)
+├── gpu_triton/                 # Blackwell Triton G2 suite (SRAM Delta fwd/bwd, 2-bit W2A8 INT8-TC, CUDA Graphs)
+├── tests/                      # Automated causality, parity, mHC spectral-norm, MTP-4 & bit-exact AC unit tests
+├── paper_arxiv/
+│   ├── EP_BitNet_Technical_Report.pdf  # Compiled 18-page full-stack technical report (0 LaTeX warnings)
+│   ├── main.tex                        # Self-contained LaTeX source (28 citations, 9 tables, 7 vector PDFs)
+│   ├── figures/                        # Publication-grade vector PDF + 300-DPI PNG figures
+│   ├── generate_arxiv_figures.py       # Reproducible figure generator directly from raw JSON logs
+│   └── verify_and_package.py           # Automated LaTeX/metric verifier & clean arXiv bundle packager
+├── paper/                      # Archived V4 technical report & figures (tag: v4-report)
+├── results/                    # Master reports & raw JSON benchmark logs across V4, V5, V5.1, V6, CPU & GPU
+├── run_v6_reasoning_bench.py   # Track 1 hard reasoning benchmark runner
+├── run_v6_enwik8_suite.py      # Track 2 enwik8 V6 ablation, 12M flagship, OOD & MTP-4 runner
+├── run_v51_scaling_suite.py    # V5.1 3-scale iso-token scaling & external baseline suite
+├── build_public_ood.py         # Public 5-domain OOD corpus builder
+├── LICENSE                     # MIT License
 └── requirements.txt
 ```
+
+---
+
+## Honest Scope & Current Boundaries
+
+We explicitly document current empirical boundaries (Section 6 of the [Technical Report](paper_arxiv/EP_BitNet_Technical_Report.pdf)):
+- **Scale & Pretraining Scope**: All models are `3.6M–28.5M` English-Wikipedia base byte models trained for `98.3 MB` (`1.09 epochs`) on a single 8 GB laptop GPU. Scaling to `100M–1B+` parameters and multi-billion-byte multilingual corpora is natural future work.
+- **Tiny-Scale Ternary Symbolic Capacity**: At `3.6M` (`1.12 MB`), 1.58-bit `V6_Pure_Reasoner_R2_BitNet` matches BF16 on 1-hop (`100.0%`) and hits `84.5%` on adversarial carries, but trails BF16 on deep mod-10 symbolic program execution (`9.0%` vs. `85.8%`).
+- **`MTP-4` Scope**: `MTP-4` accelerates autoregressive generation (`1.96×–2.25×` lossless) and strips cleanly to `0 MB` for compression; sequential arithmetic decoding remains inherently byte-serial. On `V6_ZeroStatic_BitNet`, near-tied logits across FP32 non-quantized `EntropyFiLM/mHC` layers can rarely cross a discontinuous `round(k.5)` tie under batched GEMM vs. GEMV; deterministic GEMV verification or quantized routers eliminate this edge case.
+- **Native Engine Export Parity**: C++20 `epzip` (`EPZ2 + 3L`) and GPU `Triton G2` currently deploy the V5/V5.1 CLS core end-to-end; extending `.epzmodel` export to V6's `mHC + Loop R=2` routers is straightforward and planned next.
+
+---
+
+## Citation
+
+If you find EP-BitNet, the C++20 `epzip` 2-bit SIMD codec, or the Blackwell `Triton G2` kernels useful in your research or engineering, please cite:
+
+```bibtex
+@misc{yin2026epbitnet,
+  title         = {EP-BitNet: A 3.35 MB 1.58-Bit Complementary-Learning-Systems Byte Language Model with Recurrent Latent Reasoning, Speculative Decoding, and Native AVX-512 / Triton Co-Design},
+  author        = {Minghao Yin},
+  year          = {2026},
+  howpublished  = {Technical Report, University of Electronic Science and Technology of China (UESTC)},
+  url           = {https://github.com/sillf3/ep-bitnet}
+}
+```
+
+## License
+
+This project is released under the [MIT License](LICENSE).
