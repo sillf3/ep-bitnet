@@ -48,15 +48,17 @@ All V5.1 and V6 `enwik8` models follow a strict **100% iso-token full-epoch prot
 | `Ext_GatedDeltaNet_BF16` (ICLR '25, 12M) | 11.74M | 22.40 MB | Yes | 1.4312 | 1.4044 |
 | `Ext_RoPE_Transformer_BF16` (12M) | 11.48M | 21.90 MB | No ($O(N)$) | 1.3820 | — |
 | `Ext_GatedDeltaNet_BF16` (ICLR '25, 28.5M) | 28.14M | 53.68 MB | Yes | 1.4050 | 1.3763 |
-| **`base_V6_ZeroStatic_BitNet` (12M, 0 Static Table)** | **12.40M** | **3.35 MB** | **Yes** | **1.4087** | **1.3738** |
-| `base_V6_Full_BitNet` (12M, +1.41 MB Static) | 12.40M | 4.79 MB | Yes | 1.4136 | 1.3799 |
-| `base_V6_Full_BF16` (12M, `mHC + Loop R=2`) | 12.40M | 24.47 MB | Yes | **1.3526** | **1.3203** |
+| **`base_V6_ZeroStatic_BitNet` (12M, 0 Static Table)** | **12.12M** (12.79M) | **3.35 MB** | **Yes** | **1.4087** | **1.3738** |
+| `base_V6_Full_BitNet` (12M, +1.41 MB Static) | 12.14M (12.80M) | 4.79 MB | Yes | 1.4136 | 1.3799 |
+| `base_V6_Full_BF16` (12M, `mHC + Loop R=2`) | 12.13M (12.79M) | 24.54 MB | Yes | **1.3526** | **1.3203** |
 | `large_V51_Hipp_BitNet` (28.5M, 1.58-bit) | 28.48M | 7.97 MB | Yes | 1.3807 | 1.3487 |
-| **`large_V51_Hipp_BF16` (28.5M, V5.1)** | **28.48M** | **55.66 MB** | **Yes** | **1.3308** | **1.2992** |
+| **`large_V51_Hipp_BF16` (28.5M, V5.1)** | **28.46M** | **55.70 MB** | **Yes** | **1.3308** | **1.2992** |
+
+*(V6 parameter counts show stripped compression core / full model including strippable `MTP-4` heads.)*
 
 - **16.0× Smaller Pareto Win**: Table-free **`3.35 MB` `base_V6_ZeroStatic_BitNet`** (`1.3738 BPB` @ $L=2048$) outperforms a **16.0× larger `53.68 MB`** 28.5M BF16 `Gated DeltaNet` (`1.3763 BPB`), breaks **sub-2.0 BPB on zero-shot CPython 3.12 stdlib (`1.9908`)**, and achieves our **#1 neural BPB on classical Chinese UTF-8 (`4.1481`)**.
 - **Shrinking 1.58-Bit Quantization Gap (`-41%`)**: Scaling from `5.5M -> 12M -> 28.5M` narrows the 1.58-bit vs. BF16 gap monotonically from `+0.0846 -> +0.0634 -> +0.0499 BPB` while BF16 breaks **`1.30 BPB` (`1.2992`)**.
-- **Surprise-Gated Adaptive Early-Exit**: Routing easy bytes directly out of Loop 0 (`EE(0.0)`) captures **67%–72%** of Loop 2's compression gain at **73.7% FLOPs** (`1.3595` BF16 / `1.4209` BitNet) with zero retraining.
+- **Adaptive Early-Exit & Stateful-SSM Staleness Finding**: Post-hoc masked `EE(0.0)` (under dense Loop-1 state) traces an upper bound of `1.3595` BF16 / `1.4209` BitNet at `73.7%` active FLOPs. Auditing *true state-skipping streaming* (`skip_deep_b1=True`, 8,192 B test audit in [`streaming_early_exit_audit.json`](results/v6_reasoner/part4_eval_spec_ac/streaming_early_exit_audit.json)) reveals a `+0.0150`–`+0.0171` BPB state-staleness penalty (falling behind dense `R=1` on BF16 and ZeroStatic despite `1.30×–1.40×` speedup), demonstrating that stateful recurrent-depth SSMs need skip-aware training or FFN-only skipping rather than naive zero-retraining state skipping.
 
 <p align="center">
   <img src="paper_arxiv/figures/fig2_scaling_and_avx512.png" alt="Iso-Token Scaling Law and AVX-512 Cache-Residency Scaling" width="100%"/>
@@ -221,7 +223,7 @@ We explicitly document current empirical boundaries (Section 6 of the [Technical
 - **Scale & Pretraining Scope**: All models are `3.6M–28.5M` English-Wikipedia base byte models trained for `98.3 MB` (`1.09 epochs`) on a single 8 GB laptop GPU. Scaling to `100M–1B+` parameters and multi-billion-byte multilingual corpora is natural future work.
 - **Tiny-Scale Ternary Symbolic Capacity**: At `3.6M` (`1.12 MB`), 1.58-bit `V6_Pure_Reasoner_R2_BitNet` matches BF16 on 1-hop (`100.0%`) and hits `84.5%` on adversarial carries, but trails BF16 on deep mod-10 symbolic program execution (`9.0%` vs. `85.8%`).
 - **`MTP-4` Scope**: `MTP-4` accelerates autoregressive generation (`1.96×–2.25×` lossless) and strips cleanly to `0 MB` for compression; sequential arithmetic decoding remains inherently byte-serial. On `V6_ZeroStatic_BitNet`, near-tied logits across FP32 non-quantized `EntropyFiLM/mHC` layers can rarely cross a discontinuous `round(k.5)` tie under batched GEMM vs. GEMV; deterministic GEMV verification or quantized routers eliminate this edge case.
-- **Native Engine Export Parity**: C++20 `epzip` (`EPZ2 + 3L`) and GPU `Triton G2` currently deploy the V5/V5.1 CLS core end-to-end; extending `.epzmodel` export to V6's `mHC + Loop R=2` routers is straightforward and planned next.
+- **Stateful SSM Early-Exit Staleness & Native Engine Parity**: Zero-retraining true streaming early-exit (`skip_deep_b1=True`) leaves Loop 1's `conv1d`/Delta state stale across skipped bytes (`+0.0150`–`+0.0171` BPB vs. post-hoc dense-state masking), requiring skip-aware training or FFN-only skipping. Additionally, C++20 `epzip` (`EPZ2 + 3L`) and GPU `Triton G2` currently deploy the V5/V5.1 CLS core (`R=1`), while V6's `MTP-4` speedups were measured in PyTorch eager mode (`21–105 B/s`) and `.epzmodel` files currently store non-`BitLinear` layers in FP32 (`4.35–10.67 MB` on disk vs. `2.98–7.97 MB` BF16+2-bit accounting); porting V6 into C++/CUDA Graphs and FP16 non-`BitLinear` export is planned next.
 
 ---
 

@@ -1,0 +1,53 @@
+{
+  "protocol": "8 uniformly spaced L=1024 windows across the 5 MB enwik8 test split [95M..100M] (8,192 bytes total), CPU FP32 eval, comparing dense parallel vs dense streaming vs post-hoc masked parallel EE(0.0) vs true state-skipping streaming EE(0.0) (skip_deep_b1=True).",
+  "results": {
+    "base_V6_Full_BF16": {
+      "n_bytes": 8192,
+      "par_R1_bpb": 1.388,
+      "par_R2_bpb": 1.373,
+      "par_masked_EE0_bpb": 1.3794,
+      "par_masked_EE0_rate": 0.5197,
+      "stream_R1_bpb": 1.388,
+      "stream_R1_bps": 149.1,
+      "stream_R2_bpb": 1.373,
+      "stream_R2_bps": 78.7,
+      "stream_true_EE0_bpb": 1.3944,
+      "stream_true_EE0_bps": 102.4,
+      "stream_EE0_vs_R2_speedup": 1.3,
+      "drift_true_vs_masked_bpb": 0.015,
+      "gain_vs_R1_true_stream_bpb": 0.0064
+    },
+    "base_V6_Full_BitNet": {
+      "n_bytes": 8192,
+      "par_R1_bpb": 1.4562,
+      "par_R2_bpb": 1.4265,
+      "par_masked_EE0_bpb": 1.432,
+      "par_masked_EE0_rate": 0.5197,
+      "stream_R1_bpb": 1.4568,
+      "stream_R1_bps": 122.7,
+      "stream_R2_bpb": 1.427,
+      "stream_R2_bps": 65.6,
+      "stream_true_EE0_bpb": 1.4491,
+      "stream_true_EE0_bps": 86.3,
+      "stream_EE0_vs_R2_speedup": 1.316,
+      "drift_true_vs_masked_bpb": 0.0171,
+      "gain_vs_R1_true_stream_bpb": -0.0077
+    },
+    "base_V6_ZeroStatic_BitNet": {
+      "n_bytes": 8192,
+      "par_R1_bpb": 1.4632,
+      "par_R2_bpb": 1.4395,
+      "par_masked_EE0_bpb": 1.457,
+      "par_masked_EE0_rate": 0.6199,
+      "stream_R1_bpb": 1.4635,
+      "stream_R1_bps": 130.9,
+      "stream_R2_bpb": 1.4398,
+      "stream_R2_bps": 66.5,
+      "stream_true_EE0_bpb": 1.4725,
+      "stream_true_EE0_bps": 93.3,
+      "stream_EE0_vs_R2_speedup": 1.404,
+      "drift_true_vs_masked_bpb": 0.0155,
+      "gain_vs_R1_true_stream_bpb": 0.009
+    }
+  }
+}
